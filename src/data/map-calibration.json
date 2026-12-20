@@ -1,0 +1,187 @@
+{
+  "schema": 1,
+  "version": "2026-11-30.2",
+  "updatedAt": "2026-11-30",
+  "note": "首页/全屏地图报警撒点的坐标标定。坐标不写死百分比：每台摄像头、每个区域只记录 V2 场景里的世界坐标（x, y, z），运行时按 spaces 里的截图相机参数投影成底图百分比。换底图时只改这里的相机参数 / nudge，或给单个点位加 pct 覆盖；详见 docs/api-migration.md 附录。",
+  "spaces": {
+    "pin": {
+      "name": "三维",
+      "image": { "width": 1920, "height": 1080 },
+      "camera": {
+        "position": [-18.9, 14.16, -12.77],
+        "rotation": [0.2889099717140198, 0.4436608850955963, -0.15363137423992157, 0.8343221545219421],
+        "fov": 60,
+        "orthographic": false,
+        "orthoSize": 0
+      },
+      "nudge": { "x": 0, "y": 0 }
+    },
+    "flat": {
+      "name": "二维",
+      "image": { "width": 1920, "height": 1080 },
+      "camera": {
+        "position": [-0.15, 50.13, 0],
+        "rotation": [0.7071068286895752, 0, 0, 0.7071068286895752],
+        "fov": 60,
+        "orthographic": true,
+        "orthoSize": 15
+      },
+      "nudge": { "x": 0, "y": 0 }
+    }
+  },
+  "anchors": [
+    {
+      "id": "cam:2",
+      "name": "材料堆场",
+      "kind": "camera",
+      "channelNo": 2,
+      "world": [1, 0.1, -4.75],
+      "source": "V2 场景「监控摄像头位置 / 材料堆场 ?」"
+    },
+    {
+      "id": "cam:3",
+      "name": "安全讲台",
+      "kind": "camera",
+      "channelNo": 3,
+      "world": [-0.092, 0.1, -10.3],
+      "source": "V2 场景「监控摄像头位置 / 安全讲台 ?」"
+    },
+    {
+      "id": "cam:1",
+      "name": "1#门监控",
+      "kind": "camera",
+      "world": [-6.23, 0.1, 11.151],
+      "source": "V2 场景「监控摄像头位置」"
+    },
+    {
+      "id": "cam:4",
+      "name": "4#门监控",
+      "kind": "camera",
+      "world": [-2.36, 0.1, -10.14],
+      "source": "V2 场景「监控摄像头位置」"
+    },
+    {
+      "id": "cam:5",
+      "name": "5#门监控",
+      "kind": "camera",
+      "world": [-10.213, 0.1, -9.97],
+      "source": "V2 场景「监控摄像头位置」"
+    },
+    {
+      "id": "cam:6",
+      "name": "2#门监控1",
+      "kind": "camera",
+      "world": [4.95, 0.1, 6.37],
+      "source": "V2 场景「监控摄像头位置 / 2#门监控 1」"
+    },
+    {
+      "id": "cam:7",
+      "name": "2#门监控2",
+      "kind": "camera",
+      "world": [6.003, 0.1, 5.657],
+      "source": "V2 场景「监控摄像头位置 / 2#门监控 2」"
+    },
+    {
+      "id": "cam:8",
+      "name": "3#门外监控",
+      "kind": "camera",
+      "world": [5.05, 0.1, -10.5],
+      "source": "V2 场景「监控摄像头位置」"
+    },
+    {
+      "id": "cam:9",
+      "name": "4#门外监控",
+      "kind": "camera",
+      "world": [-2.273, 0.1, -10.6],
+      "source": "V2 场景「监控摄像头位置」"
+    },
+    {
+      "id": "cam:10",
+      "name": "场内1",
+      "kind": "camera",
+      "world": [7.55, 0.1, -10.31],
+      "source": "V2 场景「监控摄像头位置」"
+    },
+    {
+      "id": "cam:11",
+      "name": "场内2",
+      "kind": "camera",
+      "world": [8.29, 0.1, -1.03],
+      "source": "V2 场景「监控摄像头位置」"
+    },
+    {
+      "id": "cam:12",
+      "name": "监控A 地磅旁",
+      "kind": "camera",
+      "world": [-4.97, 0.1, 9.98],
+      "source": "V2 场景「监控摄像头位置」"
+    },
+    {
+      "id": "cam:13",
+      "name": "监控B 地磅旁",
+      "kind": "camera",
+      "world": [0.09, 0.1, 7.89],
+      "source": "V2 场景「监控摄像头位置」"
+    },
+    {
+      "id": "cam:14",
+      "name": "地磅全景",
+      "kind": "camera",
+      "world": [-2.8, 0.1, 8.8],
+      "source": "V2 场景「监控摄像头位置」"
+    },
+    {
+      "id": "cam:15",
+      "name": "钢筋加工棚",
+      "kind": "camera",
+      "world": [4.91, 0.1, 5.377],
+      "source": "V2 场景「监控摄像头位置 / 钢筋加工棚」"
+    },
+    {
+      "id": "lm:4crane",
+      "name": "4#塔吊",
+      "kind": "landmark",
+      "world": [-4.86, 5.39, 5.71],
+      "source": "V2 场景「监控摄像头位置 / 4#塔吊」"
+    },
+    {
+      "id": "lm:2crane",
+      "name": "2#塔吊",
+      "kind": "landmark",
+      "world": [4.008, 2.27, -5.075],
+      "source": "V2 场景「监控摄像头位置 / 2#塔吊」"
+    },
+    {
+      "id": "area:net",
+      "name": "1#楼北侧",
+      "kind": "area",
+      "category": "net",
+      "world": [-4.86, 0.1, 5.71],
+      "source": "4#塔吊地面投影（防护类兜底区域）"
+    },
+    {
+      "id": "area:cable",
+      "name": "钢筋加工棚",
+      "kind": "area",
+      "category": "cable",
+      "world": [4.91, 0.1, 5.377],
+      "source": "V2 钢筋加工棚（用电类兜底区域）"
+    },
+    {
+      "id": "area:soil",
+      "name": "场内东南侧",
+      "kind": "area",
+      "category": "soil",
+      "world": [7.55, 0.1, -10.31],
+      "source": "V2 场内1 点位（扬尘类兜底区域）"
+    },
+    {
+      "id": "area:trash",
+      "name": "5#门内",
+      "kind": "area",
+      "category": "trash",
+      "world": [-10.213, 0.1, -9.97],
+      "source": "V2 5#门监控点位（环境类兜底区域）"
+    }
+  ]
+}

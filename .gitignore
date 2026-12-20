@@ -1,0 +1,67 @@
+# Windows / Office temp
+~$*
+*.tmp
+Thumbs.db
+Desktop.ini
+
+# Editor / local
+.cursor/
+.vscode/
+*.bak
+
+# WorkBuddy 本地工作记忆（会话日志/项目笔记，不随仓库发布）
+.workbuddy/
+
+# OS
+.DS_Store
+
+# Local archives
+*.zip
+
+# Node / 构建产物
+node_modules/
+dist/
+dist-ssr/
+# 带日期的归档构建包（dist-20261126-1626 这类，保留旧包时用），不进仓库
+dist-*/
+*.local
+
+# 日志
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# 环境变量（真实值不提交，模板见 .env.example）
+.env
+.env.*
+!.env.example
+
+# 编辑器缓存
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Vite / PWA 生成物
+dev-dist/
+
+# 测试覆盖率报告
+coverage/
+
+# 视觉验证产物（Playwright 截图与会话记录）
+.playwright-mcp/
+*.png.tmp
+shell-step*.png
+# 根目录下的临时截图：验证时若把截图落在仓库根目录，容易随 git add -A 误入提交
+/*.png
+
+
+# 本地 HTTPS 调试证书（私钥！绝不要进仓库，用 `npm run cert` 现生成）
+deploy/certs/
+
+# 临时提交信息草稿
+.git-msg.txt
+.tmp-*
