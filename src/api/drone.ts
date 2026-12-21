@@ -1,3 +1,4 @@
+import { siteCanon } from '@/utils/siteName'
 import { ApiError } from './http'
 
 /**
@@ -1400,7 +1401,7 @@ const HIDDEN_STATIONS = [
 
 /** 归一化后判断这条航线是否要从下拉里隐藏（半角括号也归到全角，免得漏匹配） */
 function isHiddenStation(name: string): boolean {
-  const n = name
+  const n = siteCanon(name)
     .replace(/\s+/g, '')
     .replace(/\(/g, '（')
     .replace(/\)/g, '）')
@@ -1598,7 +1599,7 @@ export async function fetchStationDay(
  */
 function pickLatest(rows: DroneTaskRecord[], name: string): DroneTaskRecord[] {
   const same = rows
-    .filter((r) => r.taskName.trim() === name)
+    .filter((r) => siteCanon(r.taskName.trim()) === siteCanon(name))
     .sort((a, b) => b.start.localeCompare(a.start) || b.id - a.id)
   return same.length ? [same[0]!] : []
 }
@@ -1856,7 +1857,7 @@ async function latestTaskMedia(taskName: string): Promise<DroneSpotGallery | nul
     }
 
     const jobs = rows
-      .filter((r) => r.taskName.trim() === taskName)
+      .filter((r) => siteCanon(r.taskName.trim()) === siteCanon(taskName))
       .filter((r) => r.status === 2 && (!r.start || r.start <= now))
       .sort((a, b) => b.start.localeCompare(a.start))
 

@@ -238,7 +238,7 @@ const ICON_MAP = {
     ],
   },
 
-  /* ---------------- 工作台快捷入口与工具卡 ---------------- */
+  /* ---------------- 工作台快捷入口 ---------------- */
 
   'work-cam': {
     viewBox: '0 0 24 24',
@@ -264,30 +264,6 @@ const ICON_MAP = {
       { tag: 'path', d: 'M12 9v6M9 12h6' },
     ],
   },
-  'tool-vertical': {
-    viewBox: '0 0 24 24',
-    attrs: WHITE_STROKE,
-    shapes: [
-      { tag: 'rect', x: 4.5, y: 3.5, width: 6.2, height: 17, rx: 1.2 },
-      { tag: 'rect', x: 13.3, y: 3.5, width: 6.2, height: 17, rx: 1.2 },
-      {
-        tag: 'path',
-        d: 'M7.6 9.2v-2.4M7.6 9.2l-1.2-1.2M7.6 9.2l1.2-1.2M16.4 14.8v2.4M16.4 14.8l-1.2 1.2M16.4 14.8l1.2 1.2',
-      },
-    ],
-  },
-  'tool-horizontal': {
-    viewBox: '0 0 24 24',
-    attrs: WHITE_STROKE,
-    shapes: [
-      { tag: 'path', d: 'M4 14.5h2.2l1.6-4.2h8.2L18 14.5h2' },
-      { tag: 'path', d: 'M5 14.5v3.2h14V14.5' },
-      { tag: 'circle', cx: 8, cy: 18.2, r: 1.4 },
-      { tag: 'circle', cx: 16, cy: 18.2, r: 1.4 },
-      { tag: 'path', d: 'M7.8 10.3 9 7.8h6.2' },
-    ],
-  },
-
   /* ---------------- 通用 ---------------- */
 
   /** 四轴飞行器 / 巡检：消息页 inspect 与工作台「航拍照片」共用同一几何 */

@@ -16,6 +16,7 @@ import { useOverviewStore } from '@/stores/overview'
 import { PANO_SHEET_ID, usePatrolStore } from '@/stores/patrol'
 import { useUavStore } from '@/stores/uav'
 import { panoLabel } from '@/utils/pano'
+import { siteText } from '@/utils/siteName'
 
 /**
  * 弹层宿主（2026-10 版本同步 · 第一批建立，第四批补齐内容）
@@ -86,7 +87,7 @@ const title = computed(() => {
     // 全景来自重建成果，标题用「站点-全景」（服务端名字末尾那串记录 id 去掉，
     // 见 utils/pano.ts 的 panoLabel）；文件名的 `_0.jpg` 对用户没有意义
     if (sheet.id === PANO_SHEET_ID) return (patrol.pano && panoLabel(patrol.pano.taskName)) || '项目全景'
-    return photo.value?.name ?? '照片'
+    return siteText(photo.value?.name) || '照片'
   }
   return (sheet.kind && TITLES[sheet.kind]) || '明细'
 })

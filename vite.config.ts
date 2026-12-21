@@ -101,6 +101,23 @@ const CRANE_UPSTREAM = 'https://tciccs.cscec3bxjy.cn:30400'
 const IOT_PREFIX = '/iot-api'
 const IOT_UPSTREAM = 'https://iot.cscec3b-iti.com'
 
+/**
+ * 设备数据服务反代前缀（`/device-api/*` → `115.159.67.12:8090`）
+ *
+ * 监控预警（`POST /api/device/query-exec?id=xyc-yz`）挂在 `:8090`，而该服务的
+ * CORS 白名单**只放行 `http://localhost:5173` 与 `http://127.0.0.1:5173`**
+ * （2026-12-21 实测）：局域网访问 `http://192.168.8.54:5173` 时，带 `Origin`
+ * 的预检 `OPTIONS` 直接 `403 CORS origin denied`，正常 POST 也 403 且没有任何
+ * `Access-Control-*` 头 —— 浏览器在预检阶段就拦掉，fetch 抛 TypeError。
+ * 参考项目是 Unity 客户端，走原生请求不受同源策略约束，所以从没暴露这个问题。
+ *
+ * 和 `/crane-api`、`/iot-api` 一样挂到同源下；这层代理只转发 POST、请求体上限
+ * 64KB，且需要透传 `Authorization`（:8090 要 Bearer token，无 token 返回 HTTP 200
+ * 但业务码 `{"code":401,"msg":"未授权"}`）。`server/serve.mjs` 有同款反代。
+ */
+const DEVICE_PREFIX = '/device-api'
+const DEVICE_UPSTREAM = 'http://115.159.67.12:8090'
+
 const PROXY_MAX_BODY = 64 * 1024
 
 /**
@@ -112,7 +129,11 @@ const PROXY_MAX_BODY = 64 * 1024
  * `maxBody` 限的是**请求体**（查询条件，几 KB）；响应不设上限 ——
  * 电梯工况一次能回 658 帧、几百 KB，卡住就把数据截断了。
  */
-function postProxy(upstream: string, timeoutMs = 20_000): Connect.NextHandleFunction {
+function postProxy(
+  upstream: string,
+  timeoutMs = 20_000,
+  opts: { forwardAuth?: boolean } = {},
+): Connect.NextHandleFunction {
   return async (req, res) => {
     if (req.method !== 'POST') {
       res.statusCode = 405
@@ -149,6 +170,9 @@ function postProxy(upstream: string, timeoutMs = 20_000): Connect.NextHandleFunc
         headers: {
           'Content-Type': req.headers['content-type'] ?? 'application/json; charset=UTF-8',
           Accept: 'application/json',
+          ...(opts.forwardAuth && req.headers.authorization
+            ? { Authorization: req.headers.authorization }
+            : {}),
         },
         body: Buffer.concat(chunks),
         signal: AbortSignal.timeout(timeoutMs),
@@ -252,6 +276,24 @@ function iotProxy(): Plugin {
 }
 
 /**
+ * 设备数据服务反代（`/device-api`）—— 动机见上方 `DEVICE_PREFIX` 的说明。
+ * 需要透传 Authorization（:8090 的 query-exec 要 Bearer token）。
+ */
+function deviceProxy(): Plugin {
+  const handler = postProxy(DEVICE_UPSTREAM, 20_000, { forwardAuth: true })
+  return {
+    name: 'sc-device-proxy',
+    apply: 'serve',
+    configureServer(server) {
+      server.middlewares.use(DEVICE_PREFIX, handler)
+    },
+    configurePreviewServer(server) {
+      server.middlewares.use(DEVICE_PREFIX, handler)
+    },
+  }
+}
+
+/**
  * 塔机实时推送的同源桥（`/mqtt`）
  *
  * 浏览器碰不到原始 TCP 1883，所以历史上是转发到厂商的 WS 网关
@@ -301,6 +343,9 @@ export default defineConfig({
 
     // 物联网网关：换令牌接口预检 403 且无 ACAO，浏览器直连必失败（数据接口本身没问题）
     iotProxy(),
+
+    // 设备数据服务：:8090 的 CORS 白名单只放行 localhost:5173，局域网访问必被拦
+    deviceProxy(),
 
     // 塔机实时推送：broker 的 MQTT-over-WS 挂到同源 /mqtt
     mqttWsProxy(),

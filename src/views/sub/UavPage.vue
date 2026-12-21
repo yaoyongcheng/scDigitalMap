@@ -11,6 +11,7 @@ import { useMissionClock } from '@/utils/missionClock'
 import { useSlowLoading } from '@/utils/slowLoading'
 import { useStreamHold } from '@/utils/streamHold'
 import { missionLine, missionProgress } from '@/utils/uavProgress'
+import { siteText } from '@/utils/siteName'
 
 /**
  * 无人机页（2026-11-13 按设计稿 gx2 重排）
@@ -376,7 +377,7 @@ function retry(): void {
 
       <div v-if="uav.running" class="uav-mission">
         <div class="uav-mission-hd">
-          <strong>当前巡检 · {{ uav.running.name }}</strong>
+          <strong>当前巡检 · {{ siteText(uav.running.name) }}</strong>
           <em v-if="mission.pct !== null">{{ mission.pct }}%</em>
         </div>
         <!-- 进度条：分母是同一任务近 7 天真跑出来的中位数，不是写死的百分比 -->

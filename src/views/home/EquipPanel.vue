@@ -18,6 +18,7 @@ import { useScaffoldStore } from '@/stores/scaffold'
 import { useSubpageStore } from '@/stores/subpage'
 import { useUavStore } from '@/stores/uav'
 import { firstOverLabel, timeHm } from '@/utils/scaffold'
+import { siteText } from '@/utils/siteName'
 import { ROBOT_CARDS, unitNo } from '@/utils/deviceLedger'
 import { DASH, formatRuntime } from '@/utils/lift'
 import { useSlowLoading } from '@/utils/slowLoading'
@@ -134,7 +135,7 @@ const mission = computed(() =>
 const droneMission = computed(() => {
   const r = uav.running
   if (!r || mission.value.pct === null) return null
-  return { name: r.name, time: r.time, progress: mission.value }
+  return { name: siteText(r.name), time: r.time, progress: mission.value }
 })
 
 onMounted(() => {

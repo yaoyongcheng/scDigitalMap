@@ -197,9 +197,11 @@ export const useAuthStore = defineStore('auth', () => {
       const session = await loginRequest(account.trim(), password)
       token.value = session.token
       expiresAt.value = session.expiresAt
-      username.value = account.trim()
-      displayName.value = account.trim()
-      role.value = ''
+      // 登录响应自带 user（参考项目 ShiChuan_v1.0 实测：nickname / roles / organization）
+      // 时先立即补全展示名与角色，/me 回来后再以 /me 为准刷新
+      username.value = session.profile?.username || account.trim()
+      displayName.value = session.profile?.displayName || account.trim()
+      role.value = session.profile?.role || ''
       scheduleExpiry()
       persist()
       // 记住账号（只记账号，不记密码）
@@ -208,10 +210,10 @@ export const useAuthStore = defineStore('auth', () => {
       try {
         const me = await fetchProfile(username.value)
         displayName.value = me.displayName || username.value
-        role.value = me.role
+        role.value = me.role || role.value
         persist()
       } catch {
-        // /me 不可用或字段对不上：仍然算登录成功，展示名回落到账号
+        // /me 不可用或字段对不上：仍然算登录成功，展示名回落到账号或登录响应里的 user
       }
     } finally {
       pending.value = false

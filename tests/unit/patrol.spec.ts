@@ -188,7 +188,7 @@ describe('智眸面板（真实航拍照片）', () => {
     await nextTick()
 
     const card = w.find('.patrol-card')
-    expect(card.text()).toContain('向阳村-钢筋加工棚')
+    expect(card.text()).toContain('石船安置房-钢筋加工棚')
     // 卡片显示的是「所属航线 + 拍摄时间」，不是文件名
     expect(card.text()).toContain('2026-07-15 09:38')
     // 2026-11-24：列表卡片不再显示照片体积（KB/MB/GB 一律不出现）
@@ -346,7 +346,7 @@ describe('智眸大图弹层（真实航拍照片）', () => {
     await nextTick()
 
     const meta = w.find('.patrol-meta').text()
-    expect(meta).toContain('向阳村-材料堆场')
+    expect(meta).toContain('石船安置房-材料堆场')
     expect(meta).toContain('无人机')
     expect(meta).toContain('2026-07-15 09:38')
     // 首帧仍是列表那张缩略图（4~8MB 的原图还在路上），不白屏
@@ -961,7 +961,7 @@ describe('智眸面板 · VR 360环视卡片', () => {
     expect(w.find('.patrol-card.is-pano').exists()).toBe(true)
     expect(w.findAll('.patrol-card')).toHaveLength(1)
     const card = w.find('.patrol-card.is-pano').text()
-    expect(card).toContain('向阳村-全景')
+    expect(card).toContain('石船安置房-全景')
     expect(card).toContain('可环视')
     // 2026-11-24：全景卡片右下角那颗体积角标已删（列表不显示照片大小）
     expect(card).not.toContain('MB')
@@ -1356,7 +1356,7 @@ describe('全景航拍（全局定点拍照最新 9 张）', () => {
     expect(cards).toHaveLength(9)
     // 列表只加载缩略图（原图要等点「查看原图」）
     expect(cards[0].find('.patrol-thumb img').attributes('src')).toContain('/thumbnail/')
-    expect(cards[0].text()).toContain('向阳村-全局定点拍照')
+    expect(cards[0].text()).toContain('石船安置房-全局定点拍照')
     // 顺序与 V2 那排缩略图一致：0001 在最左
     const photoId = photoIdOf()
     await cards[0].trigger('click')
@@ -1514,7 +1514,7 @@ describe('材料堆场（分区定点拍照第 1、2、37 张）', () => {
 
     const cards = w.findAll('.patrol-card')
     expect(cards).toHaveLength(3)
-    expect(cards[0].text()).toContain('向阳村-分区定点拍照')
+    expect(cards[0].text()).toContain('石船安置房-分区定点拍照')
     // 列表只加载缩略图（原图等点「查看原图」）
     expect(cards[0].find('.patrol-thumb img').attributes('src')).toContain('/thumbnail/')
 
@@ -1703,9 +1703,9 @@ describe('设备设施（塔吊定点第 2、7 张 + 2#/4# 塔吊最新抓拍）
     const cards = w.findAll('.patrol-card')
     expect(cards).toHaveLength(4)
     // 前两张仍是塔吊定点的航拍（第 2、第 7 张）
-    expect(cards[0].text()).toContain('向阳村-塔吊定点')
+    expect(cards[0].text()).toContain('石船安置房-塔吊定点')
     expect(cards[0].text()).toContain('无人机')
-    expect(cards[1].text()).toContain('向阳村-塔吊定点')
+    expect(cards[1].text()).toContain('石船安置房-塔吊定点')
     // 列表只加载缩略图（原图等点「查看原图」）
     expect(cards[0].find('.patrol-thumb img').attributes('src')).toContain('/thumbnail/')
 
@@ -2143,8 +2143,8 @@ describe('安全巡查（土方1 第 1 张 + 分区定点第 34 张）', () => {
     const cards = w.findAll('.patrol-card')
     expect(cards).toHaveLength(2)
     // 两张来自不同航线，卡片标题各写自己的（不统一成「安全巡查」）
-    expect(cards[0].text()).toContain('向阳村-土方1')
-    expect(cards[1].text()).toContain('向阳村-分区定点拍照')
+    expect(cards[0].text()).toContain('石船安置房-土方1')
+    expect(cards[1].text()).toContain('石船安置房-分区定点拍照')
     expect(cards[0].find('.patrol-thumb img').attributes('src')).toContain('/thumbnail/')
 
     const store = usePatrolStore()

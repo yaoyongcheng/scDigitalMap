@@ -3,6 +3,7 @@ import { computed } from 'vue'
 
 import Skel from '@/components/ui/Skel.vue'
 import { useUavStore } from '@/stores/uav'
+import { siteText } from '@/utils/siteName'
 import { useSlowLoading } from '@/utils/slowLoading'
 
 /**
@@ -67,7 +68,7 @@ const gap = computed(() => {
 
     <div v-for="t in uav.todayTasks" :key="t.key" class="uav-log-row">
       <b>{{ t.time }}</b>
-      <span>{{ t.name }}</span>
+      <span>{{ siteText(t.name) }}</span>
       <em :class="t.stateClass">{{ t.state }}</em>
     </div>
 

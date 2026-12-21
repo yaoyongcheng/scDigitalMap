@@ -10,6 +10,7 @@ import { AIR_PAGE_SIZE, useAirHazardStore } from '@/stores/airHazard'
 import { useShellStore } from '@/stores/shell'
 import { addDays } from '@/utils/date'
 import { useLandscape } from '@/utils/landscape'
+import { siteText } from '@/utils/siteName'
 import { useSlideOverlay } from '@/utils/slideOverlay'
 import { fetchDetailOriginal } from '@/utils/photoOriginal'
 import { useImageZoom } from '@/utils/zoom'
@@ -132,8 +133,8 @@ const isPano = computed(() => Boolean(currentShot.value?.pano))
 const popTitle = computed(() => {
   const s = currentShot.value
   if (!s) return ''
-  if (s.pano) return `${air.station} · 全景`
-  return `${air.station} ${s.time}`
+  if (s.pano) return `${siteText(air.station)} · 全景`
+  return `${siteText(air.station)} ${s.time}`
 })
 
 /* ---------- 平面照片：缩放 / 原图（下载带进度，照智眸全景那套） ---------- */
@@ -443,13 +444,13 @@ watch(
             id="airStation"
             class="air-select"
             :value="air.station"
-            :title="air.station || undefined"
+            :title="siteText(air.station) || undefined"
             :disabled="!air.stations.length"
             :aria-label="`站点名称，共 ${air.stations.length} 个`"
             @change="onStationChange"
           >
             <option v-if="!air.stations.length" value="">暂无站点</option>
-            <option v-for="s in air.stations" :key="s.name" :value="s.name">{{ s.name }}</option>
+            <option v-for="s in air.stations" :key="s.name" :value="s.name">{{ siteText(s.name) }}</option>
           </select>
           <!-- 箭头由 CSS 画（见 .air-pick-arrow）：字符 ▾ 在各系统字体里大小不一 -->
           <span class="air-pick-arrow" aria-hidden="true"></span>
@@ -520,10 +521,10 @@ watch(
         :class="{ 'is-pano': s.pano }"
         type="button"
         :data-air="i"
-        :aria-label="s.pano ? `${air.station} 全景，点开环视` : `${air.station} ${s.time} 航拍`"
+        :aria-label="s.pano ? `${siteText(air.station)} 全景，点开环视` : `${siteText(air.station)} ${s.time} 航拍`"
         @click="onPhotoClick(i)"
       >
-        <SmartImg :pos="s.pos" :src="s.img" :alt="`${air.station} ${s.pano ? '全景' : s.time}`" />
+        <SmartImg :pos="s.pos" :src="s.img" :alt="`${siteText(air.station)} ${s.pano ? '全景' : s.time}`" />
         <span v-if="s.pano" class="air-card-tag">全景 · 可环视</span>
         <span class="air-card-time">{{ s.pano ? '全景' : s.time }}</span>
       </button>
@@ -584,7 +585,7 @@ watch(
           <PanoViewer
             ref="panoRef"
             :src="panoSrc"
-            :alt="`${air.station} 全景`"
+            :alt="`${siteText(air.station)} 全景`"
             @unsupported="panoUnsupported = true"
             @error="onPanoError"
             @ready="onPanoReady"

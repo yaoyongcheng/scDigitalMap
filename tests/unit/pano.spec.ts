@@ -131,12 +131,14 @@ describe('fetchBlobWithProgress', () => {
 describe('panoLabel（服务端任务名 → 界面标题）', () => {
   it('去掉末尾的执行记录 id', () => {
     expect(panoLabel('光谷元著-全景_202611151300181656')).toBe('光谷元著-全景')
-    expect(panoLabel('向阳村-全景_202611151130181616')).toBe('向阳村-全景')
+    expect(panoLabel('向阳村-全景_202611151130181616')).toBe('石船安置房-全景')
+    // 服务端已改成新称时，展示层不再二次替换
+    expect(panoLabel('石船安置房-全景_202611151130181616')).toBe('石船安置房-全景')
   })
 
   it('没有 id 后缀就原样返回（不误删航线名里的下划线）', () => {
-    expect(panoLabel('向阳村-全景')).toBe('向阳村-全景')
-    expect(panoLabel('向阳村_土方1')).toBe('向阳村_土方1')
+    expect(panoLabel('向阳村-全景')).toBe('石船安置房-全景')
+    expect(panoLabel('向阳村_土方1')).toBe('石船安置房_土方1')
     expect(panoLabel('')).toBe('')
   })
 })

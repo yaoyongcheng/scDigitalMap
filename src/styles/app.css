@@ -6081,58 +6081,6 @@ select,
   opacity: 0.55;
 }
 
-.tool-list {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.tool-card {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  background: #fff;
-  border-radius: var(--r-16);
-  padding: 16px 14px;
-  box-shadow: var(--sh-1);
-}
-
-.tool-ico {
-  width: 44px;
-  height: 44px;
-  border-radius: var(--r-12);
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-}
-
-.tool-ico svg { width: 24px; height: 24px; }
-.tool-ico.blue { background: var(--blue); }
-.tool-ico.green { background: var(--online); }
-.tool-ico.orange { background: #F5A524; }
-.tool-ico.purple { background: #7C5CFC; }
-.tool-ico.teal { background: #14B8A6; }
-
-.tool-meta { flex: 1; min-width: 0; }
-.tool-meta strong {
-  display: block;
-  font-size: var(--fs-16);
-  font-weight: 700;
-  color: #1D2129;
-}
-.tool-meta p {
-  margin-top: 4px;
-  font-size: var(--fs-13);
-  color: var(--muted);
-}
-
-.tool-arrow {
-  color: #C9CDD4;
-  font-size: var(--fs-22);
-  line-height: 1;
-  padding: 0 4px;
-}
-
 .search-bar {
   display: flex;
   align-items: center;
@@ -7278,7 +7226,6 @@ select,
 
 /* 按压反馈（只加 :active 缩放，不改各元素既有 transition） */
 .work-short:active,
-.tool-card:active,
 .eq-card:active,
 .cam-chip:active,
 .msg-item.is-link:active,
@@ -7286,9 +7233,6 @@ select,
 .map-ctrls button:active {
   transform: scale(0.96);
 }
-
-/* 工具卡现在可点了，补光标与箭头色提示 */
-.tool-card { cursor: pointer; }
 
 /* 数据时效戳 */
 .upd-time {
@@ -8178,7 +8122,6 @@ select,
 }
 
 /* 按压反馈：原先只有少数元素有 :active，可点的卡片类元素补上统一的按下态 */
-.tool-card:active,
 .insp-item:active,
 .alarm-feed-item:active {
   transform: scale(0.985);
@@ -8191,7 +8134,6 @@ select,
   .hazard-spin {
     animation: none;
   }
-  .tool-card:active,
   .insp-item:active,
   .alarm-feed-item:active {
     transform: none;
@@ -8238,7 +8180,6 @@ select,
      只作用于列表型页面：首页的视觉重心是地图，已有扫描/脉冲动效，再加
      错峰反而抢戏；且首页顶层含绝对定位的抽屉，逐个位移风险不对等。 */
   #page-work.active .work-short,
-  #page-work.active .tool-card,
   #page-msg.active .msg-item,
   #page-mine.active > * {
     animation: cardIn 0.38s var(--ease-out) backwards;
@@ -8247,12 +8188,6 @@ select,
   #page-work.active .work-short:nth-child(2) { animation-delay: 0.06s; }
   #page-work.active .work-short:nth-child(3) { animation-delay: 0.10s; }
   #page-work.active .work-short:nth-child(4) { animation-delay: 0.14s; }
-  #page-work.active .tool-card:nth-child(1) { animation-delay: 0.16s; }
-  #page-work.active .tool-card:nth-child(2) { animation-delay: 0.20s; }
-  #page-work.active .tool-card:nth-child(3) { animation-delay: 0.24s; }
-  #page-work.active .tool-card:nth-child(4) { animation-delay: 0.28s; }
-  #page-work.active .tool-card:nth-child(5) { animation-delay: 0.32s; }
-  #page-work.active .tool-card:nth-child(6) { animation-delay: 0.36s; }
   #page-msg.active .msg-item:nth-child(1) { animation-delay: 0.02s; }
   #page-msg.active .msg-item:nth-child(2) { animation-delay: 0.08s; }
   #page-msg.active .msg-item:nth-child(3) { animation-delay: 0.14s; }
@@ -8330,7 +8265,6 @@ button,
   }
 
   /* 不依赖 transform 定位的可点块，额外给一点缩放（卡片/列表项） */
-  .tool-card:active,
   .insp-item:active,
   .alarm-feed-item:active,
   .eq-card:active,
@@ -8342,7 +8276,6 @@ button,
 }
 
 /* 上面这批的缩放需要过渡，否则按下是硬切 */
-.tool-card,
 .insp-item,
 .alarm-feed-item,
 .eq-card,
@@ -8463,7 +8396,6 @@ img.zoomable.is-anim { transition: transform 0.26s var(--ease-out); }
   .pages[data-dir="fwd"] .page.active,
   .pages[data-dir="back"] .page.active,
   #page-work.active .work-short,
-  #page-work.active .tool-card,
   #page-msg.active .msg-item,
   #page-mine.active > * {
     animation: none;

@@ -17,7 +17,6 @@ import { useSubpageStore } from '@/stores/subpage'
 import { markSilentBack, resetBackSlot } from '@/utils/backAction'
 import MinePage from '@/views/MinePage.vue'
 import SafetyPanel from '@/views/home/SafetyPanel.vue'
-import WorkPage from '@/views/WorkPage.vue'
 
 /**
  * 交互优化回归（2026-10）
@@ -719,12 +718,7 @@ describe('交互优化回归', () => {
   })
 
   describe('可点击元素的键盘可达', () => {
-    it('工具卡与巡检条目都能用回车触发', async () => {
-      const w = mount(WorkPage)
-      const shell = useShellStore()
-      await w.find('.tool-card').trigger('keydown', { key: 'Enter' })
-      expect(shell.toast).toContain('接入中')
-
+    it('巡检条目能用回车触发', async () => {
       signIn()
       const panel = mount(SafetyPanel)
       await nextTick()

@@ -7,6 +7,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useShellStore } from '@/stores/shell'
 import { useSubpageStore } from '@/stores/subpage'
 import type { IconName } from '@/data/icons'
+import { siteText } from '@/utils/siteName'
 import { useTabRefresh } from '@/utils/tabRefresh'
 
 /**
@@ -45,8 +46,13 @@ const menuIcon: Record<string, IconName> = {
   about: 'menu-about',
 }
 
+/** 展示名：接口 / 历史会话里可能带旧称「向阳村」，界面统一显示新称 */
+const shownName = computed(() =>
+  auth.isLoggedIn ? siteText(auth.displayName || auth.username) : '',
+)
+
 /** 头像占位字：取展示名首字，未登录显示问号 */
-const avatarChar = computed(() => (auth.isLoggedIn ? (auth.displayName || auth.username).slice(0, 1) : '?'))
+const avatarChar = computed(() => (auth.isLoggedIn ? (shownName.value || auth.username).slice(0, 1) : '?'))
 
 /** 退出待确认窗口 */
 const logoutArmed = ref(false)
@@ -87,7 +93,7 @@ function onMenuClick(name: string): void {
       <div class="avatar">{{ avatarChar }}</div>
       <div>
         <h3 v-if="auth.isLoggedIn">
-          {{ auth.displayName }}
+          {{ shownName }}
           <span v-if="auth.role" class="role-tag">{{ auth.role }}</span>
         </h3>
         <h3 v-else>未登录</h3>

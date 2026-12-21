@@ -9,11 +9,11 @@ import type { IconName } from '@/data/icons'
  * 工作台
  *
  * 对应原 index.html:235-294 + 快捷入口委托（app.js:997-1005）。
- * .work-short ×4 与 .tool-card ×3 均为逐字重复结构，改 v-for（渲染 DOM 相同）。
- *
- * 注：原版 3 个 .tool-card 在 JS 中无任何事件绑定（纯展示）；
- * 2026-10 改造补了「接入中」Toast 反馈作为点击出口（见 onToolClick）。
+ * .work-short ×4 均为逐字重复结构，改 v-for（渲染 DOM 相同）。
  * 图标几何见 data/icons.ts，由 SvgIcon 直出 SVG 元素（不再走 v-html）。
+ *
+ * 原「垂直运输调度系统」「水平调度系统」两张工具卡已于 2026-12-21 按需求下线，
+ * 连同 tools 数据、点击提示与 .tool-* 样式、tool-vertical / tool-horizontal 图标一并清理。
  *
  * ## 隐患上报暂缓（2026-11-19）
  *
@@ -28,8 +28,8 @@ const cam = useCamStore()
 const air = useAirHazardStore()
 /*
  * 关于「切到工作台要不要刷新数据」：这一页**没有任何接口数据** ——
- * 四个快捷入口与两张工具卡都是 `data/config` 里的静态常量，页面上没有
- * 会过期的数字。所以这里不挂 `useTabRefresh`（挂了也只是空转一次）。
+ * 四个快捷入口都是 `data/config` 里的静态常量，页面上没有会过期的数字。
+ * 所以这里不挂 `useTabRefresh`（挂了也只是空转一次）。
  * 等哪天这一页接了台账 / 待办计数，再把刷新接到对应 store 上。
  */
 
@@ -49,21 +49,6 @@ const shorts: Shortcut[] = [
   { work: 'todo2', color: 'gray', label: '待定', icon: 'work-todo' },
 ]
 
-const tools: { color: string; title: string; desc: string; icon: IconName }[] = [
-  {
-    color: 'blue',
-    title: '垂直运输调度系统',
-    desc: '施工电梯/塔机垂直运输调度',
-    icon: 'tool-vertical',
-  },
-  {
-    color: 'green',
-    title: '水平调度系统',
-    desc: '车辆出入场调度管理',
-    icon: 'tool-horizontal',
-  },
-]
-
 function onShortClick(work: string): void {
   // 原 app.js:997-1005 —— cam 打开首个点位，photo 开航拍，hazard 开隐患，其余提示待定
   // 监控点位现在是写死的白名单（data/cams.ts），不再依赖报警是否已同步；
@@ -78,23 +63,6 @@ function onShortClick(work: string): void {
   if (work === 'cam') cam.openCam()
   else if (work === 'photo') air.openAir()
   else shell.showToast('功能待定', 'info')
-}
-
-/** 键盘可达（工具卡是 div + role，补 tabindex 与回车/空格触发） */
-function onToolKey(e: KeyboardEvent, title: string): void {
-  if (e.key === 'Enter' || e.key === ' ') {
-    e.preventDefault()
-    onToolClick(title)
-  }
-}
-
-/**
- * 工具卡点击反馈（2026-10 改造新增）。
- * 原版 3 个 .tool-card 无任何事件绑定（纯展示），点击静默无反馈，
- * 现补「接入中」提示作为明确出口；接入后端后替换为真实跳转。
- */
-function onToolClick(title: string): void {
-  shell.showToast(`「${title}」接入中，敬请期待`, 'info')
 }
 </script>
 
@@ -116,27 +84,6 @@ function onToolClick(title: string): void {
         </i>
         <span>{{ s.label }}</span>
       </button>
-    </div>
-
-    <div class="tool-list">
-      <div
-        v-for="t in tools"
-        :key="t.title"
-        class="tool-card"
-        role="button"
-        tabindex="0"
-        @click="onToolClick(t.title)"
-        @keydown="onToolKey($event, t.title)"
-      >
-        <div class="tool-ico" :class="t.color">
-          <SvgIcon :name="t.icon" />
-        </div>
-        <div class="tool-meta">
-          <strong>{{ t.title }}</strong>
-          <p>{{ t.desc }}</p>
-        </div>
-        <span class="tool-arrow">›</span>
-      </div>
     </div>
   </section>
 </template>

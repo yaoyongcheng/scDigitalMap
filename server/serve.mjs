@@ -167,6 +167,21 @@ const PROXY_MAX_BODY = 64 * 1024
 const IOT_PREFIX = '/iot-api'
 const IOT_UPSTREAM = 'https://iot.cscec3b-iti.com'
 
+/**
+ * 设备数据服务反代（`/device-api/*` → `115.159.67.12:8090`）
+ *
+ * 监控预警 `POST /api/device/query-exec?id=xyc-yz` 所在服务只放行
+ * `http://localhost:5173` / `http://127.0.0.1:5173` 两个 Origin，且放行来源之外的
+ * 预检与 POST 都直接 403 `CORS origin denied`（2026-12-21 实测）。局域网页面
+ * （`http://<内网IP>:端口`）和自托管部署都拿不到响应，只能走同源反代。
+ *
+ * 与 /crane-api、/iot-api 的差别：需要透传 `Authorization`（Bearer token），
+ * 不传 token 时上游返回 HTTP 200 + `{"code":401,"msg":"未授权"}`。
+ * 开发期由 vite.config.ts 的 deviceProxy 承担同一件事；前端侧见 `DEVICE_BASE`。
+ */
+const DEVICE_PREFIX = '/device-api'
+const DEVICE_UPSTREAM = 'http://115.159.67.12:8090'
+
 /** 读请求体（带大小上限，超了直接掐掉连接） */
 function readBody(req) {
   return new Promise((resolve, reject) => {
@@ -186,7 +201,7 @@ function readBody(req) {
   })
 }
 
-async function proxyPost(req, res, url, prefix, upstream, timeoutMs = 20_000) {
+async function proxyPost(req, res, url, prefix, upstream, timeoutMs = 20_000, { forwardAuth = false } = {}) {
   const method = req.method ?? 'POST'
   if (method !== 'POST') {
     send(res, 405, 'Method Not Allowed', { Allow: 'POST' }, method)
@@ -208,6 +223,9 @@ async function proxyPost(req, res, url, prefix, upstream, timeoutMs = 20_000) {
       headers: {
         'Content-Type': req.headers['content-type'] ?? 'application/json; charset=UTF-8',
         Accept: 'application/json',
+        ...(forwardAuth && req.headers.authorization
+          ? { Authorization: req.headers.authorization }
+          : {}),
       },
       body,
       // 上游是公网 + 网关，给宽一点；超时按 502 回报，页面按「没数据」处理
@@ -261,6 +279,12 @@ const server = createServer(async (req, res) => {
   // 物联网网关换令牌（只有这一跳缺 CORS，数据接口仍由浏览器直连）
   if (url.pathname === IOT_PREFIX || url.pathname.startsWith(`${IOT_PREFIX}/`)) {
     await proxyPost(req, res, url, IOT_PREFIX, IOT_UPSTREAM, 25_000)
+    return
+  }
+
+  // 设备数据服务（监控预警 query-exec，:8090 的 CORS 只放行 localhost:5173）
+  if (url.pathname === DEVICE_PREFIX || url.pathname.startsWith(`${DEVICE_PREFIX}/`)) {
+    await proxyPost(req, res, url, DEVICE_PREFIX, DEVICE_UPSTREAM, 20_000, { forwardAuth: true })
     return
   }
 
@@ -358,6 +382,7 @@ server.listen(PORT, HOST, () => {
   console.log(`  接口地址 ${process.env.VITE_API_BASE || 'http://115.159.67.12:8081'}（构建时写入）`)
   console.log(`  同源反代 ${CRANE_PREFIX}/* → ${CRANE_UPSTREAM}（塔机工作循环，那边不放行跨域）`)
   console.log(`          ${IOT_PREFIX}/* → ${IOT_UPSTREAM}（电梯换令牌，该接口没有 CORS）`)
+  console.log(`          ${DEVICE_PREFIX}/* → ${DEVICE_UPSTREAM}（监控预警 query-exec，:8090 只放行 localhost:5173）`)
   console.log(`  同源桥   ${MQTT_PATH} → mqtt://${MQTT_HOST}:${MQTT_PORT}（塔机实时工况推送，本机直连 broker）`)
   console.log('\n  提示：HTTP 属非安全上下文，Service Worker 不注册（无离线/PWA 安装）、')
   console.log('        navigator.share 不可用（「存相册」回退为下载文件）。\n')

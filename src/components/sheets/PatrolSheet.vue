@@ -8,6 +8,7 @@ import { useLandscape } from '@/utils/landscape'
 import { isEquirect, panoLabel } from '@/utils/pano'
 import { fetchDetailOriginal } from '@/utils/photoOriginal'
 import { patchDetailMeta } from '@/utils/photoDetailCache'
+import { siteText } from '@/utils/siteName'
 import { useImageZoom } from '@/utils/zoom'
 
 /**
@@ -78,7 +79,7 @@ const panoTime = computed(() => (patrol.pano?.time ?? '').slice(0, 16).replace('
 const panoProject = computed(() => {
   const p = patrol.pano
   if (!p) return '—'
-  return p.projectName || panoLabel(p.taskName)
+  return siteText(p.projectName || panoLabel(p.taskName))
 })
 
 /**
@@ -548,7 +549,7 @@ onBeforeUnmount(() => {
           <PanoViewer
             ref="panoRef"
             :src="panoSrc"
-            :alt="`${patrol.pano?.taskName ?? ''} 项目全景`"
+            :alt="`${siteText(patrol.pano?.taskName ?? '')} 项目全景`"
             @unsupported="panoUnsupported = true"
             @error="onPanoError"
             @ready="onPanoReady"
@@ -632,7 +633,7 @@ onBeforeUnmount(() => {
       <PanoViewer
         ref="panoRef"
         :src="shown"
-        :alt="`${photo.taskName} 全景`"
+        :alt="`${siteText(photo.taskName)} 全景`"
         @unsupported="panoUnsupported = true"
       />
       <span class="patrol-view-tag is-pano">全景 · 可环视</span>
@@ -668,7 +669,7 @@ onBeforeUnmount(() => {
           class="zoomable"
           :class="{ 'is-zoomed': imgZoomed, 'is-anim': zoomAnim }"
           :src="shown"
-          :alt="photo.taskName"
+          :alt="siteText(photo.taskName)"
           :style="imgStyle"
           v-on="zoomHandlers"
         />
@@ -713,7 +714,7 @@ onBeforeUnmount(() => {
 
     <div class="patrol-meta">
       <!-- 抓拍（视频监控）写「点位」，航拍写「任务」—— 一张快照没有航线可言 -->
-      <div><span>{{ photo.snap ? '点位' : '任务' }}</span><b>{{ photo.taskName }}</b></div>
+      <div><span>{{ photo.snap ? '点位' : '任务' }}</span><b>{{ siteText(photo.taskName) }}</b></div>
       <div>
         <span>来源</span>
         <span class="alarm-src" :class="photo.snap ? 'alarm-src-cam' : 'alarm-src-drone'">

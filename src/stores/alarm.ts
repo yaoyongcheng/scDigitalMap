@@ -28,19 +28,10 @@ import type { Alarm, MapAlarm } from '@/types'
  *   · 接口失败保留已拉到的数据 + 错误态，不用假数据顶替；
  *   · 会话清空时一并清掉（`clearLive`，由 auth store 调用）。
  *
- * 数据源：A′ 组 `:8085 /api/video/alarms`（唯一有真实报警的接口，需 Bearer）。
- * 一次拉 2 页共 400 条（`page_size` 上限 200），覆盖约一个月 —— 近 7 日趋势与
- * 历史页按日查看都在范围内；用户翻到更早的日期时按需回补（`ensureDate`）。
+ * 数据源：参考项目监控预警接口 `POST :8090/api/device/query-exec?id=xyc-yz`
+ * （body `{"key":"alarm_records","params":{}}`，需 Bearer；响应 `data.rows` 为全量记录）。
+ * 参考接口一次性返回全量，不再分页拉取，也不再按日期回补（`ensureDate` 保留签名）。
  */
-
-/** 单页上限（服务端实测上限 200） */
-const PAGE_SIZE = 200
-
-/** 首屏并发拉的页数：400 条 ≈ 一个月，够趋势图与历史页默认视图 */
-const FIRST_PAGES = 2
-
-/** 按需回补的总页数上限：1807 条全量在手机上没必要，8 页 ≈ 4 个月 */
-const MAX_PAGES = 8
 
 /**
  * 今日 0 条时轮播退到最近几条（2 页 × 3 条）。
@@ -155,39 +146,19 @@ export const useAlarmStore = defineStore('alarm', () => {
   }
 
   /**
-   * 拉指定的一段页码，并发发出。
+   * 走一完整趟同步（只由 {@link syncFromVideo} 调用，靠外面那个 promise 做去重）。
    *
-   * 用 `allSettled`：中间某一页 500 不该把已拿到的几页一起丢掉，那正是
-   * 「翻历史翻到一半突然空了」的由来。整段全失败才抛错。
-   *
+   * 参考项目的监控预警接口（`query-exec?id=…` + `alarm_records`）一次性返回
+   * 全量 `data.rows`，没有分页游标，所以这里只打一趟，把 rows 全量并入。
    */
-  async function fetchPages(token: string, from: number, count: number): Promise<number> {
-    const reqs = Array.from({ length: count }, (_, i) =>
-      fetchVideoAlarms(token, { page: from + i, pageSize: PAGE_SIZE }),
-    )
-    const settled = await Promise.allSettled(reqs)
-    const got: Alarm[] = []
-    let okPages = 0
-    for (const r of settled) {
-      if (r.status !== 'fulfilled') continue
-      okPages += 1
-      total.value = Math.max(total.value, r.value.total)
-      got.push(...toAlarms(r.value.rows))
-    }
-    if (!okPages) {
-      const first = settled.find((r) => r.status === 'rejected')
-      throw first && first.status === 'rejected' ? first.reason : new Error('报警同步失败')
-    }
-    merge(got)
-    return okPages
-  }
-
-  /** 走一完整趟同步（只由 {@link syncFromVideo} 调用，靠外面那个 promise 做去重） */
   async function runSync(token: string): Promise<boolean> {
     liveState.value = 'loading'
     liveTriedAt = Date.now()
     try {
-      pagesLoaded.value = await fetchPages(token, 1, FIRST_PAGES)
+      const page = await fetchVideoAlarms(token)
+      total.value = Math.max(total.value, page.total)
+      pagesLoaded.value = 1
+      merge(toAlarms(page.rows))
       liveState.value = 'ok'
       liveError.value = ''
       // 数据到手就把首屏那几张图排上队（详见 prefetchThumbs 的三条闸门）
@@ -248,34 +219,15 @@ export const useAlarmStore = defineStore('alarm', () => {
   }
 
   /**
-   * 按需回补更早的历史（历史页翻月历时用）。
+   * 历史页切日期时的按需补齐（保留原签名）。
    *
-   * 目标日期已在已加载范围内就直接返回 —— 绝大多数点击都是这种情况，
-   * 不该为此再打一趟网络。真需要更早的数据才逐页往回拉，最多 `MAX_PAGES`。
+   * 参考接口 `params: {}` 一次就返回全量记录，不存在「翻页回补」；已成功同步
+   * 过就直接返回，尚未拿到数据（或上次失败）时重拉那一趟即可。
    */
-  async function ensureDate(token: string, d: Date): Promise<void> {
+  async function ensureDate(token: string, _d: Date): Promise<void> {
     if (!token || liveState.value === 'loading') return
-    const need = dateKey(d)
-    if (earliestDay.value && need >= earliestDay.value) return
-    if (total.value && pagesLoaded.value * PAGE_SIZE >= total.value) return
-    if (pagesLoaded.value >= MAX_PAGES) return
-
-    liveState.value = 'loading'
-    try {
-      while (pagesLoaded.value < MAX_PAGES) {
-        const from = pagesLoaded.value + 1
-        const ok = await fetchPages(token, from, 1)
-        pagesLoaded.value = from
-        const earliest = earliestDay.value
-        // 该页没数据（到底了）/ 已覆盖目标日 / 已追上 total，三种情况都可停
-        if (!ok || (earliest && earliest <= need) || (total.value && pagesLoaded.value * PAGE_SIZE >= total.value)) break
-      }
-      liveState.value = 'ok'
-      liveError.value = ''
-    } catch (err) {
-      liveState.value = 'error'
-      liveError.value = err instanceof Error ? err.message : '报警同步失败'
-    }
+    if (liveState.value === 'ok') return
+    await runSync(token)
   }
 
   /**

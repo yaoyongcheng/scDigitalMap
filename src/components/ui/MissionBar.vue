@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 
 import { missionLine, type MissionProgress } from '@/utils/uavProgress'
+import { siteText } from '@/utils/siteName'
 
 /**
  * 「当前巡检」进度条 —— 与无人机页 `.uav-mission` 同一套实现，只是压成一行。
@@ -47,7 +48,7 @@ const pct = computed(() => props.progress.pct ?? 0)
 const note = computed(() => missionLine(props.time, props.progress))
 
 /** 悬停 / 长按补上任务名（任务名在卡片上可能已被省略号截断） */
-const tip = computed(() => `当前巡检 · ${props.name} · ${note.value}`)
+const tip = computed(() => `当前巡检 · ${siteText(props.name)} · ${note.value}`)
 </script>
 
 <template>
@@ -58,7 +59,7 @@ const tip = computed(() => `当前巡检 · ${props.name} · ${note.value}`)
       任务名过长时省略号收尾 —— 卡片宽度是固定的，撑破会顶到右侧箭头。
     -->
     <span class="mission-hd">
-      <strong>当前巡检 · {{ name }}</strong>
+      <strong>当前巡检 · {{ siteText(name) }}</strong>
       <em class="mission-pct">{{ pct }}%</em>
     </span>
     <span

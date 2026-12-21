@@ -306,12 +306,12 @@ describe('结构性守卫', () => {
       expect(useShellStore().activeTab).toBe('work')
     })
 
-    it('工作台：6 枚图标共 20 条形状', () => {
+    it('工作台：4 枚图标共 12 条形状（工具卡已下线）', () => {
       const w = mount(WorkPage)
       expect(w.findAll('.work-short')).toHaveLength(4)
       expect(w.findAll('.work-short svg')).toHaveLength(4)
-      expect(w.findAll('.tool-ico svg')).toHaveLength(2)
-      expect(shapes(w)).toBe(20)
+      expect(w.find('.tool-list').exists()).toBe(false)
+      expect(shapes(w)).toBe(12)
       assertAllSvgReal(w)
     })
 

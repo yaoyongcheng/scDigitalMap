@@ -7,6 +7,7 @@ import { PATROL_CATS, catOfTask } from '@/data/config'
 import { useBottomSheetStore } from '@/stores/bottomSheet'
 import { PANO_SHEET_ID, usePatrolStore } from '@/stores/patrol'
 import { panoLabel } from '@/utils/pano'
+import { siteText } from '@/utils/siteName'
 import { useSlowLoading } from '@/utils/slowLoading'
 import { useTabRefresh } from '@/utils/tabRefresh'
 
@@ -446,7 +447,7 @@ function retryCurrent(): void {
         v-if="activeCat === 'pano' && patrol.pano"
         class="patrol-card is-pano"
         type="button"
-        :aria-label="`${patrol.pano.taskName}，${panoTime}，项目全景，查看球面全景`"
+        :aria-label="`${siteText(patrol.pano.taskName)}，${panoTime}，项目全景，查看球面全景`"
         @click="sheet.openPatrol(PANO_SHEET_ID)"
       >
         <div class="patrol-thumb">
@@ -478,7 +479,7 @@ function retryCurrent(): void {
         :key="p.id"
         class="patrol-card"
         type="button"
-        :aria-label="`${p.taskName}，${p.time.slice(0, 16).replace('T', ' ')}，${activeName}，${patrol.isPano(p.id) ? '查看全景' : '查看大图'}`"
+        :aria-label="`${siteText(p.taskName)}，${p.time.slice(0, 16).replace('T', ' ')}，${activeName}，${patrol.isPano(p.id) ? '查看全景' : '查看大图'}`"
         @click="sheet.openPatrol(p.id)"
       >
         <div class="patrol-thumb">
@@ -500,7 +501,7 @@ function retryCurrent(): void {
         <div class="patrol-card-ft">
           <div class="patrol-card-name">
             <!-- 标题是真实航线名（抓拍则是点位名：2#塔吊 / 2#门监控1） -->
-            <strong>{{ p.taskName }}</strong>
+            <strong>{{ siteText(p.taskName) }}</strong>
           </div>
           <!--
             时间单独一行（2026-11-23 现场要求）。原先它和标题挤在同一行、靠

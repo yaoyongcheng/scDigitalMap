@@ -1,13 +1,12 @@
 /**
- * 视频报警（A′ 组 :8085）+ 报警 store 换源。
+ * 监控预警（参考项目 ShiChuan_v1.0 `PersonService.GetAlarmRecordsData` 实现）+
+ * 报警 store 换源。
  *
- * 契约最初来自 Unity 端反编译，2026-11-11 已用现场账号逐条实测校准
- * （列表在 `data.list`、字段 camelCase、成功码 200、`alertName` 常为空串、
- * 截图返回**裸 base64 文本**、登出在 `/api/user/auth/logout`）。
- * 这些形状假设一旦猜错，首页会静默变成「今日预警 0」，而现场只会说
- * 「报警没了」，不会有人想到是字段名。
- *
- * 另一个重点是**回落**：接口不可达时必须是演示数据照常显示，而不是空白。
+ * 契约（2026-12-21 按参考项目反编译 + 线上实测校准）：
+ *   POST /device-api/api/device/query-exec?id=xyc-yz（同源反代 → :8090）
+ *   Body `{"key":"alarm_records","params":{}}`
+ *   响应 `{code:200, data:{rows:[...], total}}`，失败文案在 `msg`；
+ *   HTTP 200 也可能是业务 401（`{"code":401,"msg":"未授权"}`）。
  */
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -21,11 +20,6 @@ import { normalizeTime, relTime, remoteIdOf, toAlarms } from '@/utils/videoAlarm
 /** video.ts 走 text() 而不是 json()，mock 也要对上 */
 function body(body: unknown, status = 200): Response {
   return { ok: status < 300, status, text: async () => JSON.stringify(body) } as unknown as Response
-}
-
-/** 截图接口返回的是裸文本（base64），不能 JSON.stringify */
-function rawText(text: string, status = 200): Response {
-  return { ok: status < 300, status, text: async () => text } as unknown as Response
 }
 
 /** 一段足够长、以 JPEG 魔数开头的 base64（代码里有 64 字符的下限防呆） */
@@ -46,8 +40,8 @@ const ROW = {
 }
 
 describe('parseVideoAlarms', () => {
-  it('列表在 data.list（不是 data.rows）', () => {
-    const p = parseVideoAlarms({ code: 200, data: { list: [ROW], total: 37 } })
+  it('参考项目信封：列表在 data.rows（data.list 旧形状也兼容）', () => {
+    const p = parseVideoAlarms({ code: 200, data: { rows: [ROW], total: 37 } })
     expect(p.total).toBe(37)
     expect(p.rows).toHaveLength(1)
     expect(p.rows[0]).toEqual({
@@ -59,19 +53,19 @@ describe('parseVideoAlarms', () => {
       channelNo: 7,
       deviceNo: '',
     })
+    expect(parseVideoAlarms({ code: 200, data: { list: [ROW], total: 1 } }).rows).toHaveLength(1)
   })
 
-  it('data.rows / data 直接是数组也认', () => {
-    expect(parseVideoAlarms({ data: { rows: [ROW] } }).rows).toHaveLength(1)
+  it('data 直接是数组也认', () => {
     expect(parseVideoAlarms({ data: [ROW] }).rows).toHaveLength(1)
     expect(parseVideoAlarms([ROW]).rows).toHaveLength(1)
   })
 
-  it('缺 Id 的行丢掉（点不进详情也拉不到截图），但空报警名必须保留', () => {
+  it('缺 Id 的行丢掉（点不进详情），但空报警名必须保留', () => {
     const p = parseVideoAlarms({
-      data: { list: [{ ...ROW, Id: undefined }, { ...ROW, AlertName: '' }, ROW] },
+      data: { rows: [{ ...ROW, Id: undefined }, { ...ROW, AlertName: '' }, ROW] },
     })
-    // 现场 alertName 常为空串，名字由 alertType 还原 —— 早先「没名就丢」会丢掉整页
+    // alertName 常为空串，名字由 alertType 还原 —— 「没名就丢」会丢掉整页
     expect(p.rows).toHaveLength(2)
     expect(p.rows[0].alertName).toBe('')
   })
@@ -83,11 +77,47 @@ describe('parseVideoAlarms', () => {
   })
 
   it('total 缺省时按本页条数', () => {
-    expect(parseVideoAlarms({ data: { list: [ROW, ROW] } }).total).toBe(2)
+    expect(parseVideoAlarms({ data: { rows: [ROW, ROW] } }).total).toBe(2)
   })
 
-  it('现场原始行（camelCase + 字符串数字 + 空名）能原样收敛', () => {
-    // 2026-11-11 实测首行的精简版：字段全小写驼峰，数字是字符串，名称是空串
+  it('snake_case / 中文类型 / 中文状态 / 行内图片都能收敛', () => {
+    const raw = {
+      alarm_id: 85994,
+      device_no: '06d0680610086',
+      channel_no: '3',
+      alarm_type: '未戴安全帽',
+      alarm_name: '',
+      alarm_time: '2026-11-11 08:37:00',
+      handle_status: '已处理',
+      picture_data: B64,
+    }
+    const p = parseVideoAlarms({ code: 200, data: { rows: [raw], total: 1 } })
+    expect(p.rows[0]).toEqual({
+      id: '85994',
+      alertName: '未戴安全帽',
+      alertType: 0,
+      captureTime: '2026-11-11 08:37:00',
+      handleStatus: 1,
+      channelNo: 3,
+      deviceNo: '06d0680610086',
+      picture: `data:image/jpeg;base64,${B64}`,
+    })
+  })
+
+  it('绝对地址的图片原样保留，相对地址/对象不产生破图', () => {
+    const p = parseVideoAlarms({
+      data: {
+        rows: [
+          { id: 1, alertName: 'A', captureTime: '2026-11-11 08:00:00', imageUrl: 'https://x.test/a.jpg' },
+          { id: 2, alertName: 'B', captureTime: '2026-11-11 08:00:00', image: { url: 'x' } },
+        ],
+      },
+    })
+    expect(p.rows[0].picture).toBe('https://x.test/a.jpg')
+    expect(p.rows[1].picture).toBeUndefined()
+  })
+
+  it('旧 8085 原始行（camelCase + 字符串数字 + 空名）仍能收敛', () => {
     const raw = {
       type: 'alert',
       id: 85994,
@@ -285,87 +315,85 @@ describe('toAlarms', () => {
 })
 
 describe('fetchVideoAlarms / fetchAlarmPicture', () => {
-  // 抓拍图缓存是模块级 Map，用例之间必须清，否则「第二次命中缓存」会跨用例串味
+  // 抓拍图缓存是模块级 Map，用例之间必须清，否则「行内图片缓存」会跨用例串味
   beforeEach(() => clearPictureCache())
   afterEach(() => vi.unstubAllGlobals())
 
-  it('打到 8085 的 /api/video/alarms，带齐 page / page_size / sceneCode 与 Bearer', async () => {
-    const f = vi.fn(async () => body({ code: 200, data: { list: [ROW] } }))
+  it('经同源反代 /device-api 打到 query-exec?id=xyc-yz，POST alarm_records 并带 Bearer', async () => {
+    const f = vi.fn(async () => body({ code: 200, data: { rows: [ROW], total: 1 } }))
     vi.stubGlobal('fetch', f)
-    await fetchVideoAlarms('tok-1')
+    const page = await fetchVideoAlarms('tok-1')
     const [url, init] = f.mock.calls[0] as unknown as [string, RequestInit]
-    expect(url).toBe('http://115.159.67.12:8085/api/video/alarms?page=1&page_size=50&sceneCode=P000000076')
-    expect((init.headers as Record<string, string>).Authorization).toBe('Bearer tok-1')
+    // :8090 的 CORS 白名单只放行 localhost:5173，浏览器必须走同源反代
+    expect(url).toBe('/device-api/api/device/query-exec?id=xyc-yz')
+    expect(init.method).toBe('POST')
+    const headers = init.headers as Record<string, string>
+    expect(headers['Content-Type']).toBe('application/json')
+    expect(headers.Authorization).toBe('Bearer tok-1')
+    expect(JSON.parse(String(init.body))).toEqual({ key: 'alarm_records', params: {} })
+    expect(page.rows).toHaveLength(1)
+    expect(page.total).toBe(1)
   })
 
-  it('业务码不是 200 时抛错并带上服务端文案', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => body({ code: 500, message: '工作流异常' }, 500)))
-    await expect(fetchVideoAlarms('t')).rejects.toThrow('工作流异常')
+  it('成功但空 rows（参考接口当前常态）按空结果返回，不抛错', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => body({ code: 200, data: { rows: [], total: 0 } })))
+    await expect(fetchVideoAlarms('t')).resolves.toEqual({ rows: [], total: 0 })
   })
 
-  it('401 单独识别（登录过期，不是网络问题）', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => body({ code: 401, message: '未提供认证令牌' }, 401)))
+  it('业务码不是 200 时抛错并带上服务端 msg 文案', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => body({ code: 500, msg: '查询执行失败: 查询配置不存在: alarm_records' })),
+    )
+    await expect(fetchVideoAlarms('t')).rejects.toThrow('查询配置不存在: alarm_records')
+  })
+
+  it('HTTP 200 但业务码 401（服务端未授权形状）也按登录过期处理', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => body({ code: 401, msg: '未授权' })))
     await expect(fetchVideoAlarms('t')).rejects.toMatchObject({ code: 401 })
   })
 
   it('连不上时给可读文案，而不是 undici 的 TypeError', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('fetch failed') }))
-    await expect(fetchVideoAlarms('t')).rejects.toThrow('视频报警服务不可达')
+    await expect(fetchVideoAlarms('t')).rejects.toThrow('监控预警服务不可达')
   })
 
-  it('截图走现场真实形状：base64 在 data.pictureData 里', async () => {
-    // 2026-11-11 实测：200 + application/json，base64 藏在 data.pictureData
-    const payload = { code: 200, message: 'success', data: { id: 85994, pictureData: B64 } }
-    vi.stubGlobal('fetch', vi.fn(async () => rawText(JSON.stringify(payload))))
-    await expect(fetchAlarmPicture('t', '85994')).resolves.toBe(`data:image/jpeg;base64,${B64}`)
-  })
-
-  it('data 直接是 base64 串的部署也认', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => rawText(JSON.stringify({ code: 200, data: B64 }))))
-    await expect(fetchAlarmPicture('t', 'p1')).resolves.toBe(`data:image/jpeg;base64,${B64}`)
-  })
-
-  it('裸 base64 文本也认（早期按「纯文本」实现的形状）', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => rawText(B64)))
-    await expect(fetchAlarmPicture('t', 'p2')).resolves.toBe(`data:image/jpeg;base64,${B64}`)
-  })
-
-  it('已带 data 前缀的不重复拼', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => rawText(`data:image/png;base64,${B64}`)))
-    await expect(fetchAlarmPicture('t', 'p3')).resolves.toBe(`data:image/jpeg;base64,${B64}`)
-  })
-
-  it('取不到可用图时明确报错，不拼出必然加载失败的 src', async () => {
-    // 空响应
-    vi.stubGlobal('fetch', vi.fn(async () => rawText('')))
-    await expect(fetchAlarmPicture('t', 'e1')).rejects.toThrow('没有可用的抓拍图')
-
-    // 最典型的坑：把 data 对象当字符串，得到 [object Object]
+  it('行内 base64 图片可直接取到（参考项目没有独立抓拍图接口）', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => rawText(JSON.stringify({ code: 200, data: {}, picture: '' }))),
+      vi.fn(async () => body({ code: 200, data: { rows: [{ ...ROW, pictureData: B64 }], total: 1 } })),
     )
-    await expect(fetchAlarmPicture('t', 'e2')).rejects.toThrow('没有可用的抓拍图')
-
-    // 过短的值（不是真图）
-    vi.stubGlobal('fetch', vi.fn(async () => rawText('QUJD')))
-    await expect(fetchAlarmPicture('t', 'e3')).rejects.toThrow('没有可用的抓拍图')
+    await fetchVideoAlarms('t')
+    await expect(fetchAlarmPicture('t', '1024')).resolves.toBe(`data:image/jpeg;base64,${B64}`)
   })
 
-  it('同一张图第二次直接命中缓存，不再打接口', async () => {
-    const f = vi.fn(async () => rawText(JSON.stringify({ code: 200, data: { pictureData: B64 } })))
-    vi.stubGlobal('fetch', f)
-    await fetchAlarmPicture('t', 'cached-1')
-    await fetchAlarmPicture('t', 'cached-1')
-    expect(f).toHaveBeenCalledTimes(1)
-  })
-
-  it('截图 404 时给出可读错误，不吐 JSON 解析异常', async () => {
+  it('行内图片地址（http 绝对地址）原样返回', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => ({ ok: false, status: 404, text: async () => 'not found' }) as unknown as Response),
+      vi.fn(async () =>
+        body({ code: 200, data: { rows: [{ ...ROW, imageUrl: 'https://x.test/a.jpg' }], total: 1 } }),
+      ),
     )
-    await expect(fetchAlarmPicture('t', '9')).rejects.toThrow('抓拍图获取失败（HTTP 404）')
+    await fetchVideoAlarms('t')
+    await expect(fetchAlarmPicture('t', '1024')).resolves.toBe('https://x.test/a.jpg')
+  })
+
+  it('没有行内图片时明确报错，不拼必然加载失败的 src', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => body({ code: 200, data: { rows: [ROW], total: 1 } })))
+    await fetchVideoAlarms('t')
+    await expect(fetchAlarmPicture('t', '1024')).rejects.toThrow('没有可用的抓拍图')
+    await expect(fetchAlarmPicture('t', 'unknown')).rejects.toThrow('没有可用的抓拍图')
+  })
+
+  it('清空缓存后行内图片不再命中（登出不能留下上一个人的现场照片）', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => body({ code: 200, data: { rows: [{ ...ROW, pictureData: B64 }], total: 1 } })),
+    )
+    await fetchVideoAlarms('t')
+    await expect(fetchAlarmPicture('t', '1024')).resolves.toContain('data:image/jpeg')
+    clearPictureCache()
+    await expect(fetchAlarmPicture('t', '1024')).rejects.toThrow('没有可用的抓拍图')
   })
 })
 
@@ -384,7 +412,7 @@ describe('alarm store 换源', () => {
     body({
       code: 200,
       data: {
-        list: names.map((n, i) => ({ ...ROW, Id: i + 1, AlertName: n, CaptureTime: `2026-11-11 0${9 - i}:00:00` })),
+        rows: names.map((n, i) => ({ ...ROW, Id: i + 1, AlertName: n, CaptureTime: `2026-11-11 0${9 - i}:00:00` })),
         total: names.length,
       },
     })
@@ -416,7 +444,7 @@ describe('alarm store 换源', () => {
     expect(await s.syncFromVideo('tok')).toBe(false)
     expect(s.hasLive).toBe(false)
     expect(s.latest).toHaveLength(0)
-    expect(s.liveError).toBe('视频报警服务不可达')
+    expect(s.liveError).toBe('监控预警服务不可达')
     expect(s.liveState).toBe('error')
   })
 
@@ -424,18 +452,18 @@ describe('alarm store 换源', () => {
     const f = vi.fn(async () => { throw new TypeError('fetch failed') })
     vi.stubGlobal('fetch', f)
     const s = useAlarmStore()
-    // 首屏并发拉两页（400 条 ≈ 一个月的历史）
+    // 参考接口一次性返回全量：一趟同步只打一个请求
     await s.syncFromVideo('tok')
     await s.syncFromVideo('tok')
-    expect(f).toHaveBeenCalledTimes(2)
+    expect(f).toHaveBeenCalledTimes(1)
 
     await s.syncFromVideo('tok', true)
-    expect(f).toHaveBeenCalledTimes(4)
+    expect(f).toHaveBeenCalledTimes(2)
   })
 
   it('接口成功但空列表：不覆盖已有真数据，状态标成 ok 而不是 error', async () => {
     const withRow = listOf('未戴安全帽')
-    const empty = body({ code: 200, data: { list: [], total: 0 } })
+    const empty = body({ code: 200, data: { rows: [], total: 0 } })
     const f = vi
       .fn()
       .mockResolvedValueOnce(withRow)

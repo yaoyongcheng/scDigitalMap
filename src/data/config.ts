@@ -1,4 +1,5 @@
 import type { Alarm, MineMenu, TabId } from '@/types'
+import { siteCanon } from '@/utils/siteName'
 
 /**
  * 纯静态配置常量
@@ -285,7 +286,8 @@ const PATROL_CAT_FALLBACK = 'layout'
 
 /** 航线名 → 六个分类 id 之一（一定命中，所以没有「未分类」） */
 export function catOfTask(taskName: string): string {
-  const name = String(taskName ?? '').trim()
+  // 登记表键沿用服务端历史名称；新称「石船安置房-…」先归一到旧称再查表
+  const name = siteCanon(String(taskName ?? '').trim())
   const fixed = PATROL_TASK_CAT[name]
   if (fixed) return fixed
   for (const c of PATROL_CATS) if (c.pattern.test(name)) return c.id

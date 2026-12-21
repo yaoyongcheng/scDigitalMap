@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 
 import Skel from '@/components/ui/Skel.vue'
 import { useUavStore } from '@/stores/uav'
+import { siteText } from '@/utils/siteName'
 import { useSlowLoading } from '@/utils/slowLoading'
 
 /**
@@ -65,7 +66,7 @@ const DASHBOARD_URL = 'https://iot.keehang.com/dashboard/'
         :aria-pressed="route === r.id"
         @click="route = r.id"
       >
-        <strong>{{ r.name }}</strong>
+        <strong>{{ siteText(r.name) }}</strong>
         <span>{{ r.height !== null ? `飞行高度 ${r.height}m` : '高度未知' }}</span>
       </button>
     </div>
@@ -82,7 +83,7 @@ const DASHBOARD_URL = 'https://iot.keehang.com/dashboard/'
     <p class="uav-allow">
       {{
         cur
-          ? `已选航线「${cur.name}」。航线下发需在无人机平台操作，本页不代为下发。`
+          ? `已选航线「${siteText(cur.name)}」。航线下发需在无人机平台操作，本页不代为下发。`
           : '航线下发需在无人机平台操作，本页不代为下发。'
       }}
     </p>

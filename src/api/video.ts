@@ -1,34 +1,42 @@
-import { SCENE_CODE, WF_BASE } from './config'
+import { ALARM_DEVICE_ID, DEVICE_BASE } from './config'
 import { ApiError, notifyUnauthorized } from './http'
 
 /**
- * 视频报警（A′ 组，工作流服务 :8085）
+ * 监控预警（按参考项目 ShiChuan_v1.0 实现替换）
  *
- * 这是本项目**唯一有真实数据的报警源**。另一条看起来更正统的路径
- * `/open/bigScreen/bigAlarm/*` 对当前项目恒为空（`total` 恒 0、月度统计恒 `[]`），
- * 现场没启用大屏报警模块 —— 详见 docs/api-migration.md。
+ * 参考项目（Unity 端 HotUpdate.dll）的监控预警调用链：
+ *   `PersonService.GetAlarmRecordsData()`
+ *     → `HttpService.LoadDataByPost(PersonURL, "{\"key\":\"alarm_records\",\"params\":{}}", cb)`
+ *     → `PersonService.ExtractLatestRow(text)`：要求 `code == 200`，取 `data.rows`
+ *     → 回调 `onAlarmRecordsDataReceived(rows.ToJson())`
  *
- * 契约来自 Unity 端反编译（`AIAlarmListRequester`），三条要点：
- *   ① 基址是 8085 而不是 8081（`GetWFUrl(8085, …)`），鉴权与业务接口同一个 Bearer；
- *   ② 列表在 `data.list`（**不是** `data.rows`），行字段是 Pascal 命名；
- *   ③ 截图 `/api/video/alarms/{Id}/picture` 直接返回 **base64 字符串**，
- *      不是图片二进制的 Content-Type，所以要自己拼 data URL。
+ * 据此实现：
+ *   ① `PersonURL` 是设备数据服务 `:8090` 的通用查询入口
+ *      `POST /api/device/query-exec?id=<设备ID>`（设备 ID 实测为 `xyc-yz`：
+ *      该设备是人员服务设备，`personnel_info` / `alarm_records` 等 key 都能查）；
+ *   ② 请求体固定为 `{"key":"alarm_records","params":{}}`，Content-Type 为
+ *      `application/json`；鉴权沿用登录的 Bearer token（该服务未带 token 返回
+ *      `{"code":401,"msg":"未授权"}`，HTTP 状态仍是 200，要按业务码判断）；
+ *   ③ 响应信封是 `{code:200, data:{rows:[...], total}}`，失败时业务文案在 `msg`
+ *      （不是旧接口的 `message`）；`code != 200` 或 `rows` 为空都按空结果处理。
  *
- * 这一层刻意不复用 http.ts 的 request()：基址、响应包、字段命名都与 Go 业务接口
- * 不同，硬塞进去会把这个文件变成一堆 if。但它沿用同一个 ApiError，
- * 调用方处理错误的方式保持一致。
+ * `:8090` 的 CORS 白名单只放行 `localhost:5173` / `127.0.0.1:5173`，局域网页面直连
+ * 会在预检被 403 拦掉，因此 `DEVICE_BASE` 默认是同源反代 `/device-api`（见 api/config.ts）。
+ *
+ * 参考项目没有抓拍图接口，`alarm_records` 行内若带图片字段（base64 或图片 URL）
+ * 会在解析时收进缓存，`fetchAlarmPicture` 直接从缓存返回；没有图时明确抛
+ * 「没有可用的抓拍图」，由上层退回统一占位图标（不再调用旧的 :8085 接口）。
  */
 
-/** 一条视频报警（已收敛字段） */
+/** 一条监控预警（已收敛字段，接口原始命名见 parseVideoAlarms） */
 export interface VideoAlarm {
-  /** 服务端主键，同时也是截图接口的 {id} */
+  /** 服务端主键 */
   id: string
   /**
    * 报警名称。
    *
-   * **现场实测经常是空串**（`alertName: ""`，2026-11-11 拉到的 1807 条里首行就是），
-   * 真正有值的是 `alertType` 类型码。所以这里允许空串，由上层用类型码查名兜底 ——
-   * 早先「没名字就丢行」的写法会把整页报警全部丢掉。
+   * 参考项目 `alarm_records` 的报警名可能是空串（或只给类型码），此时由上层用
+   * 类型码查名兜底 —— 没有名称的行**不能**丢。
    */
   alertName: string
   /** 报警类型码（服务端枚举，见 utils/videoAlarm.ts 的 ALERT_TYPE_NAME） */
@@ -39,13 +47,10 @@ export interface VideoAlarm {
   handleStatus: number
   /** 通道号（摄像头），用于「现场快照」定位是哪个点位 */
   channelNo: number
-  /**
-   * 设备序列号（NVR / 分析盒）。
-   *
-   * 详情页「设备编号」直接展示它 —— 这是服务端下发的**真实**编号，
-   * 比起原来那行写死的「项目名称 / 任务名称」有用得多。
-   */
+  /** 设备序列号（NVR / 分析盒） */
   deviceNo: string
+  /** 行内自带的抓拍图（data URL 或图片 URL，取不到时为空） */
+  picture?: string
 }
 
 /** 列表结果 */
@@ -53,6 +58,9 @@ export interface VideoAlarmPage {
   rows: VideoAlarm[]
   total: number
 }
+
+/** 参考项目请求体：`{"key":"alarm_records","params":{}}`（空 params 由服务端返回全量） */
+const ALARM_RECORDS_BODY = JSON.stringify({ key: 'alarm_records', params: {} })
 
 /** 大小写不敏感地取一个字段（服务端 Pascal / camel 混用都见过） */
 function pick(obj: Record<string, unknown>, ...names: string[]): unknown {
@@ -70,228 +78,50 @@ function num(v: unknown, fallback = 0): number {
 }
 
 function str(v: unknown): string {
-  return typeof v === 'string' ? v.trim() : v === undefined || v === null ? '' : String(v)
+  return typeof v === 'string' ? v.trim() : v === undefined || v === null ? '' : String(v).trim()
+}
+
+/** 状态字段兼容数字与中文/英文文案：已处理类都归一成 1，其余 0 */
+function statusNum(v: unknown): number {
+  if (typeof v === 'string' && v.trim() && !/^-?\d+(\.\d+)?$/.test(v.trim())) {
+    return /已处理|已完成|已整改|已关闭|已读|handled|done|true/i.test(v) ? 1 : 0
+  }
+  return num(v, 0)
 }
 
 /**
- * 从信封里把列表挖出来。
+ * 行内图片字段归一成可直接塞进 `img.src` 的地址。
  *
- * 三种形状都实测/反编译见过：`data.list`、`data.rows`、`data` 直接是数组。
- * 只按 Id 判有效 —— 没有 Id 点不进详情、拉不到截图，留着只会变成死卡片；
- * 但没有名称**不能**丢（现场 `alertName` 常为空串，名称可由 `alertType` 还原）。
+ * 支持：`data:image/...`、`http(s)://...`、协议相对 `//...`、裸 base64（≥64 位）。
+ * 其它形状（对象、空串、过短文本）一律视为没有图。
  */
-export function parseVideoAlarms(payload: unknown): VideoAlarmPage {
-  const env = (payload ?? {}) as Record<string, unknown>
-  const data = (env.data ?? env) as unknown
-
-  let list: unknown = data
-  if (data && typeof data === 'object' && !Array.isArray(data)) {
-    const d = data as Record<string, unknown>
-    list = d.list ?? d.rows ?? d.records ?? []
-  }
-  const arr = Array.isArray(list) ? list : []
-
-  const rows: VideoAlarm[] = []
-  for (const raw of arr) {
-    if (!raw || typeof raw !== 'object') continue
-    const r = raw as Record<string, unknown>
-    const id = str(pick(r, 'Id', 'id', 'alarmId'))
-    if (!id) continue
-    rows.push({
-      id,
-      alertName: str(pick(r, 'AlertName', 'alertName', 'name')),
-      alertType: num(pick(r, 'AlertType', 'alertType')),
-      captureTime: str(pick(r, 'CaptureTime', 'captureTime', 'createTime')),
-      handleStatus: num(pick(r, 'HandleStatus', 'handleStatus')),
-      channelNo: num(pick(r, 'ChannelNo', 'channelNo')),
-      deviceNo: str(pick(r, 'DeviceNo', 'deviceNo')),
-    })
-  }
-
-  const totalRaw = data && typeof data === 'object' && !Array.isArray(data)
-    ? num((data as Record<string, unknown>).total, rows.length)
-    : rows.length
-
-  return { rows, total: totalRaw || rows.length }
+function pictureUrlOf(v: unknown): string {
+  const s = str(v)
+  if (!s) return ''
+  if (/^data:image\//i.test(s)) return s
+  if (/^https?:\/\//i.test(s)) return s
+  if (s.startsWith('//')) return `https:${s}`
+  const b64 = s.replace(/\s+/g, '')
+  if (b64.length >= 64 && /^[A-Za-z0-9+/=]+$/.test(b64)) return `data:image/jpeg;base64,${b64}`
+  return ''
 }
+
+/* ---------------- 行内图片缓存 ---------------- */
 
 /**
- * 发一个 GET 并把原始文本拿回来。
+ * 抓拍图内存缓存（只留最近 6 张）。
  *
- * 分两层是因为**同一个服务有两种响应**：列表是 JSON 信封，截图是 base64 纯文本。
- * 一开始两条都走 JSON 解析，结果截图接口每次都报「服务返回异常」——
- * 请求其实是成功的，只是解析错了。
- */
-async function wfText(
-  path: string,
-  token: string,
-  signal?: AbortSignal,
-  onProgress?: (ratio: number) => void,
-): Promise<{ ok: boolean; status: number; text: string }> {
-  let res: Response
-  try {
-    res = await fetch(`${WF_BASE}${path}`, {
-      headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
-      signal,
-    })
-  } catch (err) {
-    if (err instanceof DOMException && err.name === 'AbortError') throw new ApiError(0, '请求已取消')
-    throw new ApiError(0, '视频报警服务不可达')
-  }
-
-  /*
-   * 需要进度时走流式读取（2026-11-19）。
-   *
-   * `res.text()` 是一次性的：调用方拿不到任何中间状态，界面上只能「转圈直到
-   * 图出现」。抓拍图单张约 1MB、现场 2~3s，中间这段什么都不显示会让人以为卡死。
-   * 这里按 chunk 累计字节数回吐进度。
-   *
-   * 百分比的分母只能取 `Content-Length`：该接口**没有开 gzip 也没有分块以外的
-   * 编码**，正常都带长度；万一缺失（chunked）就回吐 0，由界面渲染成不确定态 ——
-   * 不猜一个假分母（猜出来的进度条会在最后突然跳回去）。
-   */
-  if (onProgress && res.body && typeof res.body.getReader === 'function') {
-    const rawLen = res.headers?.get?.('content-length') || ''
-    const total = Number(rawLen) || 0
-    const reader = res.body.getReader()
-    const chunks: Uint8Array[] = []
-    let got = 0
-    try {
-      for (;;) {
-        const { done, value } = await reader.read()
-        if (done) break
-        if (!value) continue
-        chunks.push(value)
-        got += value.byteLength
-        // 留 1% 给「解码 + 落盘」，否则进度条到 100% 后还要空等一瞬
-        onProgress(total > 0 ? Math.min(0.99, got / total) : 0)
-      }
-    } catch (err) {
-      if (err instanceof DOMException && err.name === 'AbortError') throw new ApiError(0, '请求已取消')
-      throw new ApiError(0, '视频报警服务不可达')
-    }
-    const buf = new Uint8Array(got)
-    let off = 0
-    for (const c of chunks) {
-      buf.set(c, off)
-      off += c.byteLength
-    }
-    return { ok: res.ok, status: res.status, text: new TextDecoder().decode(buf) }
-  }
-
-  return { ok: res.ok, status: res.status, text: await res.text() }
-}
-
-/** 统一的 fetch 包装：网络错、非 JSON、业务码非成功都收敛成 ApiError */
-async function wfGet(path: string, token: string, signal?: AbortSignal): Promise<unknown> {
-  const { ok, status, text } = await wfText(path, token, signal)
-
-  let body: unknown
-  try {
-    body = text ? JSON.parse(text) : null
-  } catch {
-    throw new ApiError(status || 0, `视频报警服务返回异常（HTTP ${status}）`)
-  }
-
-  const code = num((body as Record<string, unknown>)?.code, ok ? 200 : status)
-  // 该服务的成功码是 200（与 Go 业务接口的 200、大屏的 20000 都不同）
-  if (code === 401) {
-    // 令牌失效要同步到会话层（清会话 + 引导登录），否则页面只会显示「同步失败」
-    notifyUnauthorized()
-    throw new ApiError(401, '登录已过期，请重新登录')
-  }
-  if (!ok || code !== 200) {
-    const msg = str((body as Record<string, unknown>)?.message) || `请求失败（HTTP ${status}）`
-    throw new ApiError(code, msg)
-  }
-  return body
-}
-
-/**
- * 拉一页视频报警。
- *
- * 只读接口 —— 同组还有 DELETE /api/video/alarms/{id}，按项目约定
- * （写接口一律接但不调用）不在客户端暴露。状态写接口（PATCH .../status）见下，
- * 同样**不再调用**（2026-11-24 起移动端状态只读）。
- */
-export async function fetchVideoAlarms(
-  token: string,
-  opts: { page?: number; pageSize?: number; sceneCode?: string; signal?: AbortSignal } = {},
-): Promise<VideoAlarmPage> {
-  const { page = 1, pageSize = 50, sceneCode = SCENE_CODE, signal } = opts
-  const q = `?page=${page}&page_size=${pageSize}&sceneCode=${encodeURIComponent(sceneCode)}`
-  return parseVideoAlarms(await wfGet(`/api/video/alarms${q}`, token, signal))
-}
-
-/**
- * 标记一条报警的已读/处理状态（**契约记录，本 App 不调用**）。
- *
- * 契约来自 Unity 端 `AIAlarmHelp.UpdateAlarmStatusCoroutine`：
- *   PATCH {8085}/api/video/alarms/{id}/status
- *   Body `{"status": 1}`（1 = 已完成 / 已处理，0 = 待处理）
- *   响应 `{code, message}`，code === 200 算成功。
- *
- * 2026-11-24 起移动端**不提供任何状态变更操作**（「一键已读」与「点开即已读」
- * 均已下线，列表 / 详情只读展示服务端的 `handleStatus`），所以这个函数没有
- * 调用方。留着只为记录接口契约 —— 与 DELETE 那条写接口同一处理方式，
- * 不要因为「它已经写好了」就把它接回界面。
- */
-export async function setAlarmStatus(
-  token: string,
-  id: string,
-  status: 0 | 1,
-  signal?: AbortSignal,
-): Promise<void> {
-  let res: Response
-  try {
-    res = await fetch(`${WF_BASE}/api/video/alarms/${encodeURIComponent(id)}/status`, {
-      method: 'PATCH',
-      headers: {
-        Accept: 'application/json',
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({ status }),
-      signal,
-    })
-  } catch (err) {
-    if (err instanceof DOMException && err.name === 'AbortError') throw new ApiError(0, '请求已取消')
-    throw new ApiError(0, '视频报警服务不可达')
-  }
-
-  if (res.status === 401) {
-    notifyUnauthorized()
-    throw new ApiError(401, '登录已过期，请重新登录')
-  }
-
-  let body: unknown
-  try {
-    body = res.status === 204 ? null : await res.json()
-  } catch {
-    body = null
-  }
-  const code = num((body as Record<string, unknown>)?.code, res.ok ? 200 : res.status)
-  if (!res.ok || code !== 200) {
-    const msg = str((body as Record<string, unknown>)?.message) || `标记已读失败（HTTP ${res.status}）`
-    throw new ApiError(code, msg)
-  }
-}
-
-/**
- * 抓拍图内存缓存。
- *
- * 单张 base64 约 1MB（实测 1014720 字符），现场网络下每次进详情重拉要好几秒。
- * 只留最近 6 张 —— 用户来回看的是最近这几条，全部缓存会吃掉几十 MB 内存
- * （50 条 × 1MB），在低端安卓机上会明显卡顿。
- *
- * 登出 / 会话失效时由 auth store 调 clearPictureCache() 清空，
- * 避免下一个人看到上一个人的现场照片。
+ * `PIC_SEED` 存行内自带的图片（解析列表时写入），`PIC_CACHE` 存已取过的图，
+ * 避免同一张 base64 反复搬运。登出 / 会话失效时由 auth store 调
+ * `clearPictureCache()` 一并清空，避免下一个人看到上一个人的现场照片。
  */
 const PIC_CACHE = new Map<string, string>()
+const PIC_SEED = new Map<string, string>()
 const PIC_CACHE_MAX = 6
 
 export function clearPictureCache(): void {
   PIC_CACHE.clear()
+  PIC_SEED.clear()
 }
 
 function cachePut(id: string, url: string): void {
@@ -304,121 +134,195 @@ function cachePut(id: string, url: string): void {
   }
 }
 
-/**
- * 抓拍图请求超时（2026-11-20 调整：8s → 15s）。
- *
- * 这个接口的尾部延迟很糟：同一天同一台服务器，`86605` 3.4s、`86604` 2.7s，
- * 但同一张图重拉一次能到 8.6s，4 路并发时单张 8.4~10.3s，还有 `86601`
- * 这种 30s 都不吐完的（curl 直接超时）。
- *
- * 原来设 8s，是想「快点了断、把并发位让出来」；但实测里 8~10s 这一段落到
- * 的恰恰是**正常返回、只是慢**的请求 —— 它们被 8s 拦掉，于是转成「稍后重试」，
- * 用户看到的是偶发的「加载失败 / 图不出来」，而下一秒重试又好了。
- *
- * 现在取 15s：
- *   · 覆盖 4 路并发与服务器抖动实测的上沿（10.3s），留约 1.5 倍余量；
- *   · 仍显著低于 30s 那种真卡死，单条最多占住一个并发位 15s（`THUMB_PARALLEL = 2`），
- *     不会把整条队列拖死；
- *   · 超时后的处理完全不变：`stores/alarm.ts` 记为「可重试」、30s 冷却后滚动回来再试，
- *     「确实没有图」仍然永久不重试。
- *
- * 详情页大图与列表缩略图走的是同一个函数（`AlarmDetail.vue` 只调它），所以
- * 改这一处两边同时生效。
- */
-const PIC_TIMEOUT_MS = 15_000
-
-/**
- * 把两个 AbortSignal 合成一个（任一取消即取消）。
- *
- * `AbortSignal.any()` 只有较新的 Safari / Chrome 有，这里手动桥接：
- * 监听器都带 `once`，不会随着请求次数累积。
- */
-function linkAbort(a?: AbortSignal, b?: AbortSignal): AbortSignal | undefined {
-  if (!a) return b
-  if (!b) return a
-  if (a.aborted || b.aborted) {
-    const pre = new AbortController()
-    pre.abort()
-    return pre.signal
+function seedPut(id: string, url: string): void {
+  PIC_SEED.delete(id)
+  PIC_SEED.set(id, url)
+  // 行内图片也限长，避免整页列表每行一张 1MB base64 把内存吃满
+  while (PIC_SEED.size > 200) {
+    const oldest = PIC_SEED.keys().next().value
+    if (oldest === undefined) break
+    PIC_SEED.delete(oldest)
   }
-  const ctl = new AbortController()
-  a.addEventListener('abort', () => ctl.abort(), { once: true })
-  b.addEventListener('abort', () => ctl.abort(), { once: true })
-  return ctl.signal
 }
 
 /**
- * 拉一条报警的抓拍图，返回可直接塞进 img.src 的 data URL。
+ * 从信封里把列表挖出来。
  *
- * 现场实测（2026-11-11）：`HTTP 200` + `Content-Type: application/json`，
- * 结构是 **`{code:200, message:"success", data:{id, pictureData:"/9j/..."}}`**
- * —— base64 在 `data.pictureData` 里，不是 `data` 本身。
- * 最初按「data 就是 base64」取值，`String(对象)` 得到 `[object Object]`，
- * 拼出来的 data URL 必然加载失败，而请求其实是成功的（没有任何报错）。
- *
- * 顺便兜住另外两种形状：`data` 直接是 base64 串、或裸 base64 文本。
+ * 参考项目 `ExtractLatestRow` 的契约是 `data.rows`；同时兼容 `data.list` /
+ * `data.records` / `data` 直接是数组（旧形状与单测桩数据），只按 Id 判有效 ——
+ * 没有 Id 点不进详情；但没有名称**不能**丢（名称可由 alertType 还原）。
  */
-export async function fetchAlarmPicture(
-  token: string,
-  id: string,
-  signal?: AbortSignal,
-  onProgress?: (ratio: number) => void,
-): Promise<string> {
-  const cached = PIC_CACHE.get(id)
-  if (cached) return cached
+export function parseVideoAlarms(payload: unknown): VideoAlarmPage {
+  const env = (payload ?? {}) as Record<string, unknown>
+  const data = (env.data ?? env) as unknown
 
-  // 超时用独立的控制器：外部 signal（关弹层 / 换一条）仍然要能取消。
-  // 两者合成一个 —— 只有较新的 Safari 才有 AbortSignal.any，这里手动桥接。
-  const ctl = new AbortController()
-  const timer = setTimeout(() => ctl.abort(), PIC_TIMEOUT_MS)
-  let res: { ok: boolean; status: number; text: string }
-  try {
-    res = await wfText(
-      `/api/video/alarms/${encodeURIComponent(id)}/picture`,
-      token,
-      linkAbort(signal, ctl.signal),
-      onProgress,
-    )
-  } catch (err) {
-    // 是我们自己的超时（不是调用方主动取消）→ 给一条能说明问题的错误
-    if (ctl.signal.aborted && !signal?.aborted) {
-      throw new ApiError(0, '抓拍图请求超时，稍后重试')
-    }
-    throw err
-  } finally {
-    clearTimeout(timer)
+  let list: unknown = data
+  if (data && typeof data === 'object' && !Array.isArray(data)) {
+    const d = data as Record<string, unknown>
+    list = d.rows ?? d.list ?? d.records ?? []
   }
-  const { ok, status, text } = res
-  if (status === 401) {
+  const arr = Array.isArray(list) ? list : []
+
+  const rows: VideoAlarm[] = []
+  for (const raw of arr) {
+    if (!raw || typeof raw !== 'object') continue
+    const r = raw as Record<string, unknown>
+
+    const id = str(
+      pick(r, 'Id', 'id', 'alarmId', 'alarm_id', 'recordId', 'record_id', 'warningId', 'warning_id', 'eventId', 'event_id'),
+    )
+    if (!id) continue
+
+    let alertName = str(
+      pick(
+        r,
+        'AlertName', 'alertName', 'alarmName', 'alarm_name', 'alarmTypeName', 'alarm_type_name',
+        'warningName', 'warning_name', 'eventName', 'event_name', 'title', 'name', 'typeName', 'type_name',
+        'content', 'message',
+      ),
+    )
+
+    const rawType = pick(r, 'AlertType', 'alertType', 'alarmType', 'alarm_type', 'warningType', 'warning_type', 'eventType', 'event_type', 'type', 'level')
+    const alertType = num(rawType, 0)
+    // 类型字段是中文名（如「未戴安全帽」）而不是数字时，挪进 alertName 参与识别
+    if (!alertName && typeof rawType === 'string' && rawType.trim() && !Number.isFinite(Number(rawType))) {
+      alertName = rawType.trim()
+    }
+
+    const captureTime = str(
+      pick(
+        r,
+        'CaptureTime', 'captureTime', 'capture_time', 'createTime', 'create_time',
+        'createdTime', 'created_time', 'createdAt', 'created_at', 'alarmTime', 'alarm_time',
+        'warningTime', 'warning_time', 'happenTime', 'happen_time', 'eventTime', 'event_time',
+        'triggerTime', 'trigger_time', 'time',
+      ),
+    )
+
+    const handleStatus = statusNum(
+      pick(r, 'HandleStatus', 'handleStatus', 'handle_status', 'dealStatus', 'deal_status', 'handleState', 'handle_state', 'status'),
+    )
+
+    const channelNo = num(
+      pick(r, 'ChannelNo', 'channelNo', 'channel_no', 'channel', 'cameraNo', 'camera_no', 'channelId', 'channel_id'),
+    )
+
+    const deviceNo = str(
+      pick(r, 'DeviceNo', 'deviceNo', 'device_no', 'deviceSn', 'device_sn', 'deviceId', 'device_id', 'sn', 'snCode'),
+    )
+
+    const picture = pictureUrlOf(
+      pick(
+        r,
+        'pictureData', 'picture_data', 'pictureUrl', 'picture_url', 'picture', 'picUrl', 'pic_url', 'pic',
+        'imageUrl', 'image_url', 'image', 'img', 'snapshotUrl', 'snapshot_url', 'snapshot',
+        'photoUrl', 'photo_url', 'photo', 'capPicUrl', 'capPic', 'alarmPicUrl', 'alarmPic',
+      ),
+    )
+    if (picture) seedPut(id, picture)
+
+    rows.push({
+      id,
+      alertName,
+      alertType,
+      captureTime,
+      handleStatus,
+      channelNo,
+      deviceNo,
+      ...(picture ? { picture } : {}),
+    })
+  }
+
+  const totalRaw = data && typeof data === 'object' && !Array.isArray(data)
+    ? num((data as Record<string, unknown>).total, rows.length)
+    : rows.length
+
+  return { rows, total: totalRaw || rows.length }
+}
+
+/**
+ * 参考项目 `HttpService.LoadDataByPost`：POST JSON，15s 超时（由调用方 signal 控制）；
+ * 业务码非 200 时服务端文案在 `msg`。401 可能出现在 HTTP 头，也可能出现在 HTTP 200
+ * 的业务码里（`{"code":401,"msg":"未授权"}`），两种都要同步到会话层。
+ */
+async function postAlarmRecords(token: string, signal?: AbortSignal): Promise<unknown> {
+  const url = `${DEVICE_BASE}/api/device/query-exec?id=${encodeURIComponent(ALARM_DEVICE_ID)}`
+  let res: Response
+  try {
+    res = await fetch(url, {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: ALARM_RECORDS_BODY,
+      signal,
+    })
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') throw new ApiError(0, '请求已取消')
+    throw new ApiError(0, '监控预警服务不可达')
+  }
+
+  let text = ''
+  try {
+    text = await res.text()
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') throw new ApiError(0, '请求已取消')
+    throw new ApiError(0, '监控预警服务不可达')
+  }
+
+  let body: unknown
+  try {
+    body = text ? JSON.parse(text) : null
+  } catch {
+    throw new ApiError(res.status || 0, `监控预警服务返回异常（HTTP ${res.status}）`)
+  }
+
+  const obj = (body ?? {}) as Record<string, unknown>
+  const code = num(obj.code, res.ok ? 200 : res.status)
+  if (res.status === 401 || code === 401) {
     notifyUnauthorized()
     throw new ApiError(401, '登录已过期，请重新登录')
   }
-  if (!ok) throw new ApiError(status, `抓拍图获取失败（HTTP ${status}）`)
+  if (!res.ok || code !== 200) {
+    const msg = str(obj.msg) || str(obj.message) || `请求失败（HTTP ${res.status}）`
+    throw new ApiError(code, msg)
+  }
+  return body
+}
 
-  let raw = text.trim()
-  if (raw.startsWith('{')) {
-    try {
-      const env = JSON.parse(raw) as Record<string, unknown>
-      const d = env.data
-      if (typeof d === 'string') {
-        raw = d
-      } else if (d && typeof d === 'object') {
-        const o = d as Record<string, unknown>
-        raw = str(o.pictureData ?? o.picture ?? o.base64 ?? env.picture)
-      } else {
-        raw = str(env.picture ?? env.base64)
-      }
-    } catch {
-      /* 不是 JSON，按原样当 base64 */
-    }
+/**
+ * 拉取监控预警记录（参考项目 `GetAlarmRecordsData`）。
+ *
+ * 请求参数保留 `page / pageSize / sceneCode` 只为兼容既有调用方签名：
+ * 参考接口的请求体固定 `params: {}`（不分页、不传场景码），一次性返回全量 rows。
+ */
+export async function fetchVideoAlarms(
+  token: string,
+  opts: { page?: number; pageSize?: number; sceneCode?: string; signal?: AbortSignal } = {},
+): Promise<VideoAlarmPage> {
+  return parseVideoAlarms(await postAlarmRecords(token, opts.signal))
+}
+
+/**
+ * 取一条预警的抓拍图。
+ *
+ * 参考项目没有独立的抓拍图接口：图片只可能来自 `alarm_records` 行内字段，
+ * 解析列表时已写入 `PIC_SEED`。命中就返回（并移入近期内存缓存），否则明确
+ * 抛「没有可用的抓拍图」—— 上层据此退回统一占位图标，不拼必然加载失败的 src。
+ */
+export async function fetchAlarmPicture(
+  _token: string,
+  id: string,
+  _signal?: AbortSignal,
+  _onProgress?: (ratio: number) => void,
+): Promise<string> {
+  const cached = PIC_CACHE.get(id) || PIC_SEED.get(id)
+  if (cached) {
+    cachePut(id, cached)
+    _onProgress?.(1)
+    return cached
   }
-  const b64 = raw.replace(/^data:image\/\w+;base64,/, '').trim()
-  // 长度兜底：base64 之外的值（如解析失败留下的 [object Object]）直接判失败，
-  // 否则会拼出一个必然加载失败的 src，页面上只是「图裂了」，查起来很费劲
-  if (!b64 || b64.length < 64 || b64.includes('[object')) {
-    throw new ApiError(0, '该报警没有可用的抓拍图')
-  }
-  const url = `data:image/jpeg;base64,${b64}`
-  cachePut(id, url)
-  return url
+  throw new ApiError(0, '该报警没有可用的抓拍图')
 }

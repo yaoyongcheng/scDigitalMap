@@ -8,6 +8,7 @@ import { CRANE_SHOTS, GATE_SHOTS } from '@/data/cams'
 import { PATROL_CATS } from '@/data/config'
 import { isEquirect } from '@/utils/pano'
 import { detailKeyOf, reconcileDetailScope, type DetailItem } from '@/utils/photoDetailCache'
+import { siteCanon } from '@/utils/siteName'
 import { ensureShot, latestShot, type ShotRecord } from '@/utils/shotArchive'
 
 /**
@@ -846,14 +847,14 @@ export const usePatrolStore = defineStore('patrol', () => {
       if (isPanoTask(rec.taskName)) continue
       // 「全局定点拍照」同理：它由「全景航拍」模块（`fetchSpotGallery`）单独取，
       // 再进照片墙会在「安全巡查」里重复一遍，还多打一次媒体请求。
-      if (rec.taskName.trim() === SPOT_TASK_NAME) continue
+      if (siteCanon(rec.taskName.trim()) === siteCanon(SPOT_TASK_NAME)) continue
       // 「塔吊定点」也一样：由「设备设施」（`fetchFacilityGallery`）单独取第 2、7 张，
       // 整班照片既不上墙，媒体列表也就没必要再拉一次
-      if (rec.taskName.trim() === FACILITY_TASK_NAME) continue
+      if (siteCanon(rec.taskName.trim()) === siteCanon(FACILITY_TASK_NAME)) continue
       // 「分区定点拍照」由「材料堆场」与「安全巡查」两条链各自取指定张（第 1/2/37
       // 与第 34）；「土方1」由「安全巡查」取第 1 张 —— 整班都不上墙
-      if (rec.taskName.trim() === YARD_TASK_NAME) continue
-      if (rec.taskName.trim() === SAFETY_SOIL_TASK_NAME) continue
+      if (siteCanon(rec.taskName.trim()) === siteCanon(YARD_TASK_NAME)) continue
+      if (siteCanon(rec.taskName.trim()) === siteCanon(SAFETY_SOIL_TASK_NAME)) continue
 
       const key = patrolCatKey(rec)
       if (done.has(key)) continue

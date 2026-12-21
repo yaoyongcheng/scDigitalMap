@@ -150,6 +150,48 @@ describe('登录流程', () => {
     const profile = await fetchProfile('13900000000')
     expect(profile).toEqual({ username: '13900000000', displayName: '13900000000', role: '' })
   })
+
+  it('登录响应自带 user 时直接解析出展示名与角色（参考项目实测结构）', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) =>
+        String(url).endsWith('/public-key')
+          ? envelope({ code: 200, data: { public_key: PUBLIC_KEY } })
+          : envelope({
+              code: 200,
+              message: '登录成功',
+              data: {
+                access_token: 'tok-sc',
+                token_type: 'Bearer',
+                expires_in: 86400,
+                user: { username: 'cqscazf', nickname: '重庆石船安置房', roles: [{ role_name: '普通用户' }] },
+              },
+            }),
+      ),
+    )
+    const session = await login('cqscazf', 'ZJWF2025')
+    expect(session.token).toBe('tok-sc')
+    expect(session.profile).toEqual({
+      username: 'cqscazf',
+      displayName: '重庆石船安置房',
+      role: '普通用户',
+    })
+  })
+
+  it('/me 支持 nickname 与 roles 数组（实测：roles 为角色名数组）', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        envelope({
+          code: 200,
+          message: 'success',
+          data: { username: 'cqscazf', nickname: '重庆石船安置房', roles: ['普通用户'] },
+        }),
+      ),
+    )
+    const profile = await fetchProfile('cqscazf')
+    expect(profile).toEqual({ username: 'cqscazf', displayName: '重庆石船安置房', role: '普通用户' })
+  })
 })
 
 describe('会话 store', () => {

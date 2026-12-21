@@ -1,3 +1,5 @@
+import { siteText } from './siteName'
+
 /**
  * 全景图判定 + 环视角度数学（2026-11-16）
  *
@@ -91,7 +93,8 @@ export function degPerPixel(fovDeg: number, viewportH: number): number {
  * 卡片标题比「项目全景」更有信息量，也能一眼看出是哪片工地。
  */
 export function panoLabel(taskName: string): string {
-  return String(taskName ?? '').replace(/_\d{6,}$/, '')
+  // 展示名：去掉尾部执行记录 id，再把旧项目名统一显示为「石船安置房」
+  return siteText(String(taskName ?? '').replace(/_\d{6,}$/, ''))
 }
 
 /**

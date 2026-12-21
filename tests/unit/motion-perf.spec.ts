@@ -267,7 +267,7 @@ describe('第二轮体验优化回归', () => {
 
     it('需要缩放的元素仍然单独拿到 transform 反馈', () => {
       const css = readFileSync(resolve(process.cwd(), 'src/styles/app.css'), 'utf8')
-      const block = css.match(/\.tool-card:active[\s\S]*?\{([^}]*)\}/)
+      const block = css.match(/\.insp-item:active[\s\S]*?\{([^}]*)\}/)
       expect(block).not.toBeNull()
       expect(block![1]).toMatch(/transform:\s*scale/)
     })

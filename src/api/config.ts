@@ -1,9 +1,10 @@
 /**
  * 接口环境配置
  *
- * 端点与端口全部照搬 Unity 端（向阳村-万联装备集群作业系统）的 LoginParameter：
- * 域名读 StreamingAssets/LoginUrl.txt（当前 http://115.159.67.12），登录相关
- * 接口固定挂在 :8081 的 /api/user/auth 下。
+ * 端点与端口全部对照参考项目 ShiChuan_v1.0（重庆石船 Unity 端 HotUpdate.dll
+ * LoginViewModel，2026-12-21 复核）：登录接口固定挂在 :8081 的 /api/user/auth 下，
+ * 登录两步为 `/public-key` + `/login`（RSA 加密 encrypted_data）；
+ * 登出为本项目同前缀 `/logout`（服务端实测可用，参考项目仅本地退出未调接口）。
  *
  * 为什么留一个 VITE_API_BASE 覆盖点：本页是 GitHub Pages 上的静态站点（HTTPS），
  * 而现场服务器只开了 HTTP 8081 —— 浏览器会以「混合内容」为由直接拦掉请求。
@@ -33,18 +34,41 @@ export const AUTH_PREFIX = '/api/user/auth'
  */
 
 /**
- * 工作流服务基址（**视频报警只有它在提供**）。
+ * 旧视频报警服务基址（`:8085`，`GetWFUrl(8085, …)`）。
  *
- * Unity 端是 `GetWFUrl(8085, path)` —— 同一台机器、只换端口：
- * `:8081/api/video/alarms` 返回 `404 page not found`，`:8085` 返回
- * `{"code":401,"message":"未提供认证令牌"}`。两者共用同一个 Bearer token。
- *
- * 默认由 API_BASE 换端口推导，所以只改 VITE_API_BASE 也能跟上；
- * 工作流将来独立部署时用 VITE_WF_BASE 单独指。
+ * 2026-12-21 起监控预警按参考项目（ShiChuan_v1.0 HotUpdate.dll `PersonService`）
+ * 改为设备数据服务的 `POST {DEVICE_BASE}/api/device/query-exec?id=…`（见 api/video.ts），
+ * 这里保留导出只为兼容既有 VITE_WF_BASE 部署配置，监控预警不再走本地址。
  */
 export const WF_BASE = (
   (import.meta.env.VITE_WF_BASE as string | undefined)?.trim() || swapPort(API_BASE, 8085)
 ).replace(/\/+$/, '')
+
+/**
+ * 设备数据服务基址（监控预警 `query-exec`，`:8090`）。
+ *
+ * 参考项目里的地址是 `http://115.159.67.12:8090/api/device/query-exec?id=`，
+ * 但该服务的 CORS 白名单只放行 `http://localhost:5173` / `http://127.0.0.1:5173`
+ * （2026-12-21 实测）：局域网访问（如 `http://192.168.8.54:5173`）时预检直接
+ * `403 CORS origin denied`，POST 也 403。参考项目是 Unity 客户端不受同源策略
+ * 约束，浏览器则绕不过，所以默认走**同源反代** `/device-api`
+ * （`npm run dev` / `preview` 由 vite.config.ts 挂载，自托管由 server/serve.mjs 挂载）。
+ *
+ * 只有在部署环境配了等价反代、或服务端把站点域名加入 8090 白名单时，才用
+ * `VITE_DEVICE_BASE` 指到实际地址（如 `http://115.159.67.12:8090`）。
+ */
+export const DEVICE_BASE = (
+  (import.meta.env.VITE_DEVICE_BASE as string | undefined)?.trim() || '/device-api'
+).replace(/\/+$/, '')
+
+/**
+ * 监控预警的设备 ID（参考项目 `PersonService` 使用的 `PersonURL` 里的 id 参数）。
+ *
+ * 实测 `:8090/api/device/list` + `query-exec`：`xyc-yz` 是人员服务设备，
+ * `alarm_records` / `personnel_info` 等 key 都挂在它上面；换项目用 VITE_ALARM_DEVICE_ID 覆盖。
+ */
+export const ALARM_DEVICE_ID =
+  (import.meta.env.VITE_ALARM_DEVICE_ID as string | undefined)?.trim() || 'xyc-yz'
 
 /** 把 URL 的端口换成指定端口；解析失败时退回字符串替换 */
 function swapPort(base: string, port: number): string {
