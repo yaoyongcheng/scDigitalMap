@@ -4,7 +4,6 @@ import { computed, nextTick, onUnmounted, watch } from 'vue'
 import SvgIcon from '@/components/ui/SvgIcon.vue'
 import { mineNotes } from '@/data/config'
 import { useAlarmStore } from '@/stores/alarm'
-import { useDroneAlarmStore } from '@/stores/droneAlarm'
 import { useScaffoldStore } from '@/stores/scaffold'
 import { titleOf, useSubpageStore, type SubView } from '@/stores/subpage'
 import { takeSilentBack } from '@/utils/backAction'
@@ -17,8 +16,6 @@ import DevicePage from '@/views/sub/DevicePage.vue'
 import InspectList from '@/views/sub/InspectList.vue'
 import LoginPage from '@/views/sub/LoginPage.vue'
 import UavPage from '@/views/sub/UavPage.vue'
-import WorkOrderDetail from '@/views/sub/WorkOrderDetail.vue'
-import WorkOrderList from '@/views/sub/WorkOrderList.vue'
 
 /**
  * 子页栈
@@ -38,7 +35,6 @@ import WorkOrderList from '@/views/sub/WorkOrderList.vue'
  */
 const sub = useSubpageStore()
 const alarm = useAlarmStore()
-const droneAlarm = useDroneAlarmStore()
 
 /** 当前层元素。刻意用 id 取而不是模板 ref：本组件是多根（垫底层 + 当前层），
  *  模板 ref 在这种结构下没绑定上（实测 pageEl 恒为 null，导致转场全部走兜底） */
@@ -55,11 +51,6 @@ let suppressEnter = false
 let leaving = false
 
 const detail = computed(() => (sub.view.kind === 'alarm-detail' ? alarm.byId(sub.view.id) : undefined))
-
-/** 无人机预警详情：数据在 droneAlarm store 里，找不到就不渲染（不会出现空白页） */
-const workDetail = computed(() =>
-  sub.view.kind === 'work-order-detail' ? droneAlarm.byId(sub.view.id) : undefined,
-)
 
 const placeholderName = computed(() => (sub.view.kind === 'placeholder' ? sub.view.name : ''))
 
@@ -105,7 +96,6 @@ const underTitle = computed(() => (under.value ? titleOf(under.value) : ''))
 function keyOf(v: SubView | null): string {
   if (!v || v.kind === 'none') return ''
   if (v.kind === 'alarm-detail') return `detail:${v.id}`
-  if (v.kind === 'work-order-detail') return `work:${v.id}`
   if (v.kind === 'device') return `device:${v.device}`
   return v.kind
 }
@@ -115,15 +105,14 @@ const viewKey = computed(() => keyOf(sub.view))
 /**
  * 列表视图当前的页签（2026-11-24）。
  *
- * 三个列表都是「一个容器、两套内容」：今日 / 历史用 `.hide` 切显隐，页签状态
- * 分别存在 `alarm.inspTab` / `alarm.histTab` / `drone.listTab` 里（都在 store，
+ * 两个列表都是「一个容器、两套内容」：今日 / 历史用 `.hide` 切显隐，页签状态
+ * 分别存在 `alarm.inspTab` / `alarm.histTab` 里（都在 store，
  * 所以从详情返回时不会掉回默认页签）。
  */
 function tabOf(v: SubView | null): string {
   if (!v) return ''
   if (v.kind === 'inspect-list') return alarm.inspTab
   if (v.kind === 'alarm-hist') return alarm.histTab
-  if (v.kind === 'work-orders') return droneAlarm.listTab
   return ''
 }
 
@@ -173,7 +162,7 @@ function isListKey(k: string): boolean {
  *     0.22s 里露出的是列表顶部，落位后再「啪」地跳到记忆位置。
  */
 const scrollMemo = new Map<string, number>()
-const LIST_KEYS = new Set(['inspect-list', 'alarm-hist', 'work-orders'])
+const LIST_KEYS = new Set(['inspect-list', 'alarm-hist'])
 
 watch(
   scrollKey,
@@ -384,7 +373,6 @@ onUnmounted(() => {
     <div class="subpage-body">
       <InspectList v-if="under.kind === 'inspect-list'" decorative />
       <AlarmHist v-else-if="under.kind === 'alarm-hist'" decorative />
-      <WorkOrderList v-else-if="under.kind === 'work-orders'" decorative />
     </div>
   </section>
 
@@ -421,11 +409,6 @@ onUnmounted(() => {
       <UavPage v-else-if="sub.view.kind === 'uav'" />
       <ClimbPage v-else-if="sub.view.kind === 'climb'" />
       <AlarmHist v-else-if="sub.view.kind === 'alarm-hist'" />
-      <WorkOrderList v-else-if="sub.view.kind === 'work-orders'" />
-      <WorkOrderDetail
-        v-else-if="sub.view.kind === 'work-order-detail' && workDetail"
-        :work="workDetail"
-      />
       <LoginPage v-else-if="sub.view.kind === 'login'" />
       <div v-else-if="sub.view.kind === 'placeholder'" class="card">
         <h4 class="sub-ph-title">{{ placeholderName }}</h4>

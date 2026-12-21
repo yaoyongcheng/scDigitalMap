@@ -32,10 +32,6 @@ export type SubView =
   | { kind: 'climb' }
   /** 报警预警历史（2026-11 设计稿 gx2 版新增，今日/历史两页签） */
   | { kind: 'alarm-hist' }
-  /** 无人机预警（2026-11-20 新增，数据源 = keehang 审核中心的 AI 工单） */
-  | { kind: 'work-orders' }
-  /** 无人机预警详情（大图 + 基础信息 + 识别结果） */
-  | { kind: 'work-order-detail'; id: string }
   /** 账号登录（2026-11 新增，「我的」入口，真实接口鉴权） */
   | { kind: 'login' }
 
@@ -63,10 +59,6 @@ export function titleOf(v: SubView): string {
       return '2#楼-智能爬架'
     case 'alarm-hist':
       return '报警预警'
-    case 'work-orders':
-      return '无人机预警'
-    case 'work-order-detail':
-      return '预警详情'
     case 'login':
       return '账号登录'
     default:
@@ -116,9 +108,7 @@ export const useSubpageStore = defineStore('subpage', () => {
    * 若照原版做成独立 ref，close() 回退到列表时就会忘记移除，导致列表页
    * 仍带深色导航栏与零 padding（实测确实复现过该 bug）。
    */
-  const isAlarm = computed(
-    () => view.value.kind === 'alarm-detail' || view.value.kind === 'work-order-detail',
-  )
+  const isAlarm = computed(() => view.value.kind === 'alarm-detail')
 
   /** .subpage.open */
   const isOpen = computed(() => view.value.kind !== 'none')
@@ -169,30 +159,6 @@ export const useSubpageStore = defineStore('subpage', () => {
     alarm.histCalOpen = false
     back.value = null
     view.value = { kind: 'alarm-hist' }
-  }
-
-  /**
-   * 打开无人机预警列表（2026-11-20 新增，消息页「无人机预警」入口）。
-   *
-   * 数据在 `stores/droneAlarm.ts`，页面自己 `load()`；这里只负责导航，
-   * 与 `openInspectList` 同一套语义（回到根，不留上一级）。
-   */
-  function openWorkOrders(): void {
-    back.value = null
-    view.value = { kind: 'work-orders' }
-  }
-
-  /**
-   * 无人机预警详情：返回键回到列表（与 openAlarmDetail 的 `from` 一致）。
-   *
-   * `from` 默认回到「无人机预警」列表；从报警预警历史页（两类预警合并的
-   * 那条时间线）点进来时要显式传 `{ kind: 'alarm-hist' }`，否则返回会跳到
-   * 另一个从未打开过的页面。首页轮播里点无人机预警传 `null` —— 与
-   * `openAlarmDetail(id, false)` 同义：这是一个从首页直达的详情，返回就回首屏。
-   */
-  function openWorkOrderDetail(id: string, from: SubView | null = { kind: 'work-orders' }): void {
-    back.value = from
-    view.value = { kind: 'work-order-detail', id }
   }
 
   /** 打开设备详情（原 openCranePage / openLiftPage / openUavPage） */
@@ -309,8 +275,6 @@ export const useSubpageStore = defineStore('subpage', () => {
     openInspectList,
     openAlarmDetail,
     openAlarmHist,
-    openWorkOrders,
-    openWorkOrderDetail,
     openDevice,
     openUav,
     openClimb,

@@ -427,7 +427,7 @@ function drawHead(ctx: CanvasRenderingContext2D, p: Palette, data: ReportDocData
   ctx.textBaseline = 'top'
   ctx.fillStyle = p.sub
   ctx.font = `400 22px ${FONT}`
-  ctx.fillText('向阳村项目智能建造管理平台', PAD, y + 4)
+  ctx.fillText('石船安置房项目数字地图管理平台', PAD, y + 4)
   ctx.fillStyle = p.text
   ctx.font = `700 40px ${FONT}`
   ctx.fillText(data.title, PAD, y + 40)
@@ -736,7 +736,7 @@ export function buildPdf(pages: PdfPage[], title: string): Blob {
 
   startObj(infoId)
   push(
-    `${infoId} 0 obj\n<< /Title ${pdfText(title)} /Producer ${pdfText('向阳村项目智能建造管理平台')} ` +
+    `${infoId} 0 obj\n<< /Title ${pdfText(title)} /Producer ${pdfText('石船安置房项目数字地图管理平台')} ` +
       `/CreationDate (${pdfDate(new Date())}) >>\nendobj\n`,
   )
 

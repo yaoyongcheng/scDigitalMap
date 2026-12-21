@@ -5,7 +5,6 @@ import { defineComponent, nextTick, ref } from 'vue'
 
 import { useAlarmStore } from '@/stores/alarm'
 import { useAuthStore } from '@/stores/auth'
-import { useDroneAlarmStore } from '@/stores/droneAlarm'
 import { useShellStore } from '@/stores/shell'
 import { useTabRefresh } from '@/utils/tabRefresh'
 import MsgPage from '@/views/MsgPage.vue'
@@ -116,21 +115,18 @@ describe('useTabRefresh', () => {
 })
 
 describe('消息页 · 切回 tab 真的重新取数', () => {
-  it('从别的 tab 切回消息页：监控预警走 refresh（force），无人机补一次', async () => {
+  it('从别的 tab 切回消息页：监控预警走 refresh（force）', async () => {
     signIn()
     const alarm = useAlarmStore()
-    const drone = useDroneAlarmStore()
     const shell = useShellStore()
     const refresh = vi.spyOn(alarm, 'refresh').mockResolvedValue(true)
-    const load = vi.spyOn(drone, 'load').mockResolvedValue(undefined)
-    // 首屏那两个入口不参与这条用例
+    // 首屏入口不参与这条用例
     vi.spyOn(alarm, 'syncFromVideo').mockResolvedValue(true)
 
     shell.activeTab = 'msg'
     const w = mount(MsgPage)
     await flushPromises()
     refresh.mockClear()
-    load.mockClear()
 
     shell.activeTab = 'home'
     await nextTick()
@@ -140,7 +136,6 @@ describe('消息页 · 切回 tab 真的重新取数', () => {
     await nextTick()
     expect(refresh).toHaveBeenCalledTimes(1)
     expect(refresh).toHaveBeenCalledWith('test-token')
-    expect(load).toHaveBeenCalledTimes(1)
     w.unmount()
   })
 

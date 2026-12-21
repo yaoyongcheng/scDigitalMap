@@ -65,13 +65,9 @@ export interface SheetView {
    */
   sn?: string
   /**
-   * map-pins 用：该点位下的预警（逐条带来源）。
-   *
-   * 同一点位可能同时压着视频报警与无人机工单，两者详情页与返回目标不同，
-   * 所以来源必须逐条存；`id` 只用来查 store，不能用 id 前缀猜来源
-   * （无人机工单是 uuid，历史夹具的报警 id 也不带 `va-`）。
+   * map-pins 用：该点位下的预警 id（逐条查 `alarm` store）。
    */
-  items?: { id: string; from: 'alarm' | 'drone' }[]
+  items?: { id: string }[]
   /** map-pins 用：清单上方的一句说明（如「这些预警没有可用的点位信息」） */
   note?: string
 }
@@ -134,7 +130,7 @@ export const useBottomSheetStore = defineStore('bottomSheet', () => {
    */
   function openMapPins(
     title: string,
-    items: { id: string; from: 'alarm' | 'drone' }[],
+    items: { id: string }[],
     note?: string,
   ): void {
     view.value = { kind: 'map-pins', id: title, items, note }

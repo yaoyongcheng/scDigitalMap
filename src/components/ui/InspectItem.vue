@@ -40,11 +40,10 @@ const props = defineProps<{
 const emit = defineEmits<{ open: [] }>()
 
 /**
- * 处理状态（2026-11-24 对齐无人机列表）。
+ * 处理状态（2026-11-24）。
  *
  * 服务端 `handleStatus`：1 = 已完成，其余（0 / 缺省）= 待处理。
- * 与 `components/ui/WorkOrderItem.vue` 用同一套徽标样式与文案
- * （`.alarm-src-todo` 橙 / `.alarm-src-done` 灰），两个预警列表因此一眼一致。
+ * 徽标样式与文案统一为 `.alarm-src-todo` 橙 / `.alarm-src-done` 灰。
  *
  * 这里**只读**：本 App 不提供任何状态变更操作，也不再点「未读红点」——
  * 红点会随着详情页无法清除而变成一颗永远清不掉的装饰。
@@ -116,8 +115,8 @@ function onKey(e: KeyboardEvent): void {
       </div>
       <p>{{ alarm.desc }}</p>
     </div>
-    <!-- 右侧两行：相对时间 + 处理状态（与无人机预警列表的 .wo-side 完全一致） -->
-    <div class="wo-side">
+    <!-- 右侧两行：相对时间 + 处理状态 -->
+    <div class="insp-side">
       <span class="insp-time">{{ alarm.rel }}</span>
       <span class="alarm-src" :class="statusClass">{{ statusText }}</span>
     </div>

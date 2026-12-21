@@ -1,6 +1,6 @@
 # 工地数字地图移动端标准版
 
-向阳村项目智能建造管理平台 · 移动端。Vue 3 + Vite + TypeScript 实现的 PWA。
+石船安置房项目数字地图管理平台 · 移动端。Vue 3 + Vite + TypeScript 实现的 PWA。
 
 ## 技术栈
 

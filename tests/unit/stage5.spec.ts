@@ -131,7 +131,7 @@ describe('阶段 5 · 真实数据', () => {
       w.unmount()
     })
 
-    it('登录后是两张分类卡（监控 / 无人机），不再一条报警一条消息', async () => {
+    it('登录后只有一张监控预警分类卡（无人机预警已下线），不再一条报警一条消息', async () => {
       const feed = camAlarmFixtures().slice(0, 3)
       useAlarmStore().liveAlarms = feed
       useAlarmStore().liveState = 'ok'
@@ -140,9 +140,9 @@ describe('阶段 5 · 真实数据', () => {
       const w = mount(MsgPage)
       await nextTick()
       const cards = w.findAll('.msg-item')
-      expect(cards).toHaveLength(2)
-      expect(cards.map((c) => c.attributes('data-kind'))).toEqual(['monitor', 'drone'])
-      // 角标 = 两类今日待处理之和（无人机未加载时就是监控那份）
+      expect(cards).toHaveLength(1)
+      expect(cards.map((c) => c.attributes('data-kind'))).toEqual(['monitor'])
+      // 角标 = 监控预警今日待处理
       expect(useMsgStore().monitorPending).toBe(3)
       expect(useMsgStore().pendingTotal).toBe(3)
       expect(cards[0].find('.msg-badge').text()).toBe('3')

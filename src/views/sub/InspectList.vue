@@ -28,11 +28,10 @@ import { useSlowLoading } from '@/utils/slowLoading'
  * 早先这里读的是 store 里的演示种子 `alarm.alarms`，接口接通后一直没改回来 ——
  * 表现是「首页已经是真数据，点进巡检列表还是那 4 条假报警」。
  *
- * ## 状态：与无人机预警列表一致，只读（2026-11-24 现场口径）
+ * ## 状态：只读（2026-11-24 现场口径）
  *
  * 每一行右侧显示「相对时间 + 待处理/已完成」徽标，判据是服务端 `handleStatus`
- * （1 = 已完成，其余 = 待处理），样式与 `WorkOrderItem` 完全同一套
- * （`.wo-side` + `.alarm-src-todo` / `.alarm-src-done`）。
+ * （1 = 已完成，其余 = 待处理），样式由 `.insp-side` + `.alarm-src-todo` / `.alarm-src-done` 承载。
  *
  * 同时下线两样东西：
  *   · **未读红点** —— 红点不会被「点开」清除（本 App 不再改状态），留着就是
@@ -137,7 +136,7 @@ function onCalSelect(d: Date): void {
  * 点开某条 → 只看详情。
  *
  * 2026-11-24 起**不再顺手置已读**：移动端不提供任何状态变更操作，
- * 详情页只读展示服务端的原状态（与无人机预警详情一致）。
+ * 详情页只读展示服务端的原状态。
  */
 function onItemOpen(id: string): void {
   subpage.openAlarmDetail(id, true)

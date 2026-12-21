@@ -10,11 +10,10 @@ import { FEED_FALLBACK_N, useAlarmStore } from '@/stores/alarm'
 import { useAuthStore } from '@/stores/auth'
 import { useBottomSheetStore } from '@/stores/bottomSheet'
 import { useCamStore } from '@/stores/cam'
-import { useDroneAlarmStore } from '@/stores/droneAlarm'
 import { useShellStore } from '@/stores/shell'
 import { useSubpageStore } from '@/stores/subpage'
+import type { Alarm } from '@/types'
 import { alarmTone } from '@/utils/alarmTone'
-import { mergeAlarmEntries, type AlarmEntry } from '@/utils/alarmMerge'
 import { revealThumb } from '@/utils/thumbReveal'
 import { relTime } from '@/utils/videoAlarm'
 
@@ -41,7 +40,6 @@ import { relTime } from '@/utils/videoAlarm'
  *   停稳后必须 `normalize()` 归位到等价的真实页。
  */
 const alarm = useAlarmStore()
-const drone = useDroneAlarmStore()
 const auth = useAuthStore()
 const shell = useShellStore()
 const sub = useSubpageStore()
@@ -49,63 +47,39 @@ const cam = useCamStore()
 const air = useAirHazardStore()
 const sheet = useBottomSheetStore()
 
-/** 点一条：带上来源，由面板决定进哪个详情（监控 → 报警详情 / 无人机 → 工单详情） */
-const emit = defineEmits<{ open: [kind: 'monitor' | 'drone', id: string] }>()
+/** 点一条：由面板决定进报警详情 */
+const emit = defineEmits<{ open: [id: string] }>()
 
-/** 轮播卡片：两类预警收敛成同一套渲染字段，版式与各自的字段映射都不变 */
+/** 轮播卡片 */
 interface FeedCard {
   key: string
-  kind: 'monitor' | 'drone'
   id: string
   title: string
-  /** 来源徽标文案与配色（监控「视频监控」/ 无人机「无人机」） */
+  /** 来源徽标文案与配色（如「视频监控」） */
   badge: string
   badgeCls: string
   desc: string
   rel: string
-  /** 风险分档（只有监控侧有；无人机不设，保持原有属性语义） */
+  /** 风险分档 */
   tone: string
 }
 
 /**
- * 卡片列表 = 今日两类预警合并（按时间倒序）。
+ * 卡片列表 = 今日监控预警（按时间倒序）。
  *
- * 与统计卡（`SafetyPanel` 的「今日预警数」）走同一个 `mergeAlarmEntries`，
- * 所以「数字写 N、列表 N 行」永远成立。今日一条都没有时才退到两侧最近几条
- * （原 `alarm.feed` 的兜底语义）—— 判断放在合并**之后**：只有两类今日都为空
- * 才退，否则会出现「今日无人机 + 昨日视频」混在一条时间线上。
+ * 今日一条都没有时才退到最近几条（原 `alarm.feed` 的兜底语义）。
  */
 const cards = computed<FeedCard[]>(() => {
-  const today = mergeAlarmEntries(alarm.latest, drone.todayItems)
-  const list = today.length
-    ? today
-    : mergeAlarmEntries(
-        alarm.liveAlarms.slice(0, FEED_FALLBACK_N),
-        drone.items.slice(0, FEED_FALLBACK_N),
-      ).slice(0, FEED_FALLBACK_N)
+  const list = alarm.latest.length
+    ? alarm.latest
+    : alarm.liveAlarms.slice(0, FEED_FALLBACK_N)
   return list.map(toCard)
 })
 
-/** 一行时间线信封 → 轮播卡片（字段来源见 `utils/alarmMerge.ts` 与两侧 store） */
-function toCard(e: AlarmEntry): FeedCard {
-  if (e.work) {
-    const w = e.work
-    return {
-      key: e.key,
-      kind: 'drone',
-      id: w.id,
-      title: w.title || '识别预警',
-      badge: alarmSrcOf('drone').tag,
-      badgeCls: 'alarm-src-drone',
-      desc: w.jobName || w.projectName || '—',
-      rel: drone.relOf(w),
-      tone: '',
-    }
-  }
-  const a = e.alarm!
+/** 监控报警 → 轮播卡片 */
+function toCard(a: Alarm): FeedCard {
   return {
-    key: e.key,
-    kind: 'monitor',
+    key: a.id,
     id: a.id,
     title: a.title,
     badge: alarmSrcOf(a.src).tag,
@@ -118,9 +92,9 @@ function toCard(e: AlarmEntry): FeedCard {
   }
 }
 
-/** 这一格该铺哪张图：两侧各看各的 store（id 命名空间本来就不同） */
+/** 这一格该铺哪张图 */
 function thumbOf(c: FeedCard): string {
-  return c.kind === 'drone' ? drone.thumbOf(c.id) : alarm.thumbOf(c.id)
+  return alarm.thumbOf(c.id)
 }
 
 /**
@@ -128,7 +102,7 @@ function thumbOf(c: FeedCard): string {
  *
  * 轮播每页 3 条 × 多页，一次全量请求太重；`revealThumb` 只给滑到眼前
  * （±240px）的那几张发请求。取不到时铺**统一占位图标**（`.alarm-tile`：
- * 灰底 + 深灰摄像机 / 无人机），不再用 `img/alarm-*.webp` 分类示意图 —— 那张图
+ * 灰底 + 深灰摄像机），不再用 `img/alarm-*.webp` 分类示意图 —— 那张图
  * 长得像真实现场，会被误读成当次抓拍（2026-11-19 现场反馈）。
  * 取图过程中图标外圈有一圈真实下载进度（`ThumbRing`）。
  */
@@ -137,8 +111,7 @@ function bindThumb(el: unknown, c: FeedCard): void {
   // 已经有图（内存命中 / 预取先到）：不必再登记观察器
   if (thumbOf(c)) return
   revealThumb(el, () => {
-    if (c.kind === 'drone') drone.ensureThumb(c.id)
-    else if (auth.token) alarm.ensureThumb(auth.token, c.id)
+    if (auth.token) alarm.ensureThumb(auth.token, c.id)
   })
 }
 
@@ -552,13 +525,13 @@ function onCancel(e: PointerEvent): void {
   restart()
 }
 
-/** 原 homePanels 委托的 [data-alarm] 分支 —— 现直达详情（无人机走工单详情） */
+/** 原 homePanels 委托的 [data-alarm] 分支 —— 现直达详情 */
 function onItemClick(c: FeedCard): void {
   if (suppressClick) {
     suppressClick = false
     return
   }
-  emit('open', c.kind, c.id)
+  emit('open', c.id)
 }
 
 /** 键盘可达 */
@@ -654,8 +627,7 @@ onUnmounted(() => {
             :key="c.key"
             :ref="(el) => bindThumb(el, c)"
             class="alarm-feed-item"
-            :data-alarm="c.kind === 'monitor' ? c.id : undefined"
-            :data-wo="c.kind === 'drone' ? c.id : undefined"
+            :data-alarm="c.id"
             :data-tone="c.tone || undefined"
             role="button"
             :tabindex="s.clone ? -1 : 0"
@@ -669,15 +641,8 @@ onUnmounted(() => {
               :alt="c.title"
             />
             <span v-else class="alarm-feed-pic alarm-tile" aria-hidden="true">
-              <SvgIcon :name="c.kind === 'drone' ? 'drone' : 'work-cam'" />
-              <!-- 无人机侧的进度由它自己的 store 提供；监控侧不传，仍回落到报警 store -->
-              <ThumbRing
-                v-if="c.kind === 'drone'"
-                :id="c.id"
-                :busy="drone.thumbBusyOf(c.id)"
-                :pct="drone.thumbPctOf(c.id)"
-              />
-              <ThumbRing v-else :id="c.id" />
+              <SvgIcon name="work-cam" />
+              <ThumbRing :id="c.id" />
             </span>
             <div class="alarm-feed-meta">
               <div class="alarm-feed-hd">

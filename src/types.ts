@@ -350,22 +350,18 @@ export interface MapPoint {
 }
 
 /**
- * 聚合点里的一条预警。
- *
- * 一个点位可能同时压着多类来源（视频报警 + 无人机工单），两条数据的
- * store、详情页与返回目标都不同，所以来源必须逐条携带，不能只看点的 id。
+ * 聚合点里的一条预警（监控预警）。
  */
 export interface MapAlarmItem {
-  /** 对应 `Alarm.id`（视频报警）或 `DroneWorkOrder.id`（无人机工单） */
+  /** 对应 `Alarm.id` */
   id: string
-  from: 'alarm' | 'drone'
   /** 具体报警名（如「安全帽检测」「裸土未覆盖」），清单里显示这一行 */
   detail: string
   /** 绝对时间，'YYYY-MM-DD HH:mm:ss'，清单按它倒序 */
   at: string
   /** 点位名（材料堆场 / 5#门内），有就在清单里带上「地点」 */
   place?: string
-  /** 视频报警通道号；无人机工单没有 */
+  /** 视频报警通道号 */
   channelNo?: number
 }
 

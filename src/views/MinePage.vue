@@ -91,7 +91,7 @@ function onMenuClick(name: string): void {
           <span v-if="auth.role" class="role-tag">{{ auth.role }}</span>
         </h3>
         <h3 v-else>未登录</h3>
-        <p>{{ auth.isLoggedIn ? `账号 ${auth.username}` : '向阳村项目智能建造管理平台' }}</p>
+        <p>{{ auth.isLoggedIn ? `账号 ${auth.username}` : '石船安置房项目数字地图管理平台' }}</p>
       </div>
     </div>
 

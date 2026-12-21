@@ -329,7 +329,7 @@ function onMapFull(): void {
       </div>
       <div class="home-top">
         <div class="home-project-row">
-          <div class="home-project">向阳村项目智能建造管理平台</div>
+          <div class="home-project">石船安置房项目数字地图管理平台</div>
           <button class="home-full" id="btnMapFull" type="button" @click="onMapFull">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M8 5H5v3M16 5h3v3M8 19H5v-3M16 19h3v-3"/></svg>
             全屏

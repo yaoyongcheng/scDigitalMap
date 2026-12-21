@@ -6,15 +6,12 @@ import Skel from '@/components/ui/Skel.vue'
 import TouchChart from '@/components/ui/TouchChart.vue'
 import { useAlarmStore } from '@/stores/alarm'
 import { useAuthStore } from '@/stores/auth'
-import { useDroneAlarmStore } from '@/stores/droneAlarm'
 import { useOverviewStore } from '@/stores/overview'
 import { useSubpageStore } from '@/stores/subpage'
-import { mergeAlarmEntries, mergeTrend } from '@/utils/alarmMerge'
 import { alarmTrendLive, peopleHourModel } from '@/utils/chart'
 import { useSlowLoading } from '@/utils/slowLoading'
 import { useTabRefresh } from '@/utils/tabRefresh'
 import AlarmFeed from './parts/AlarmFeed.vue'
-import PeopleDist from './parts/PeopleDist.vue'
 
 /**
  * 首页 · 安全管理面板
@@ -22,9 +19,10 @@ import PeopleDist from './parts/PeopleDist.vue'
  * 对应原 js/app.js:368-411 renderSafety()。
  * 两块内容：预警（统计 + 趋势 + 轮播）与人员（概况 + 区域分布 + 出勤）。
  *
- * 2026-11 设计稿 gx2：人员块为「人员总览 / 人员分布 / 今日分时人数 / 今日出勤工种 /
+ * 2026-11 设计稿 gx2：人员块为「人员总览 / 今日分时人数 / 今日出勤工种 /
  * 今日班组出勤」。工种卡 2026-11-17 重新上线 —— 数据来自花名册 `POST /person/page`
  * 的 `typeWork` + `presentStatus` 筛选（接口没有聚合能力，逐个工种问 total）。
+ * 2026-12-21：「人员分布」卡（三场景入口）按现场要求从首页下线，不再渲染。
  *
  * **2026-11 数据口径收口（本轮）**：本面板内的数字与曲线**全部来自接口**，
  * 取不到就显示空态，不再用 `data/config.ts` 的演示值顶替 —— 演示数字与现场
@@ -32,7 +30,6 @@ import PeopleDist from './parts/PeopleDist.vue'
  * 空态文案与「去登录 / 重试」入口。
  */
 const alarm = useAlarmStore()
-const drone = useDroneAlarmStore()
 const auth = useAuthStore()
 const subpage = useSubpageStore()
 const overview = useOverviewStore()
@@ -44,55 +41,35 @@ const overview = useOverviewStore()
  * 今日预警的完整清单仍由下面的 `AlarmFeed` 轮播承载，一条不少。
  */
 
-/**
- * 今日预警 = 监控预警 + 无人机预警，按时间倒序合并去重（2026-11-23 现场要求）。
- *
- * 合并口径见 `utils/alarmMerge.ts`：两边各带自己的 id 前缀，翻页重叠不会多一行；
- * 字段映射一个字都不改 —— 数字只数行数，行仍由各自的组件渲染。
- */
-const todayEntries = computed(() => mergeAlarmEntries(alarm.latest, drone.todayItems))
+/** 今日预警（监控预警）：与下方轮播同一份口径 */
+const todayCount = computed(() => alarm.latest.length)
 
-/** 今日预警数（统计卡大数字）：合并后行数，与下方轮播同一份口径 */
-const todayCount = computed(() => todayEntries.value.length)
+/** 一条今日预警都没有时才落到空态 */
+const hasAny = computed(() => alarm.latest.length > 0)
 
-/** 两路都为空时才算真「今日暂无报警」 */
-const hasAny = computed(() => todayEntries.value.length > 0)
-
-/** 监控侧是否已有结论：有数据 / 成功（可能是 0 条）/ 失败都算，只有加载中不算 */
+/** 是否已有结论：有数据 / 成功（可能是 0 条）/ 失败都算，只有加载中不算 */
 const alarmReady = computed(
   () => alarm.hasLive || alarm.liveState === 'ok' || alarm.liveState === 'error',
 )
 
-/** 无人机侧是否已有结论：首屏扫完或已经失败；还在扫时列表为空不等于「没有」 */
-const droneReady = computed(() => drone.scanned || drone.state === 'error')
+/** 还没结论：不能提前写「今日暂无报警」，先铺骨架 */
+const syncing = computed(() => !hasAny.value && !alarmReady.value)
 
-/** 两路都还没结论：不能提前写「今日暂无报警」，先铺骨架 */
-const syncing = computed(() => !hasAny.value && (!alarmReady.value || !droneReady.value))
-
-/** 近 7 日预警趋势：两份按日相加（同一 7 天、同一 `M/D` 标签），fillId 不变 */
-const mergedTrend = computed(() => mergeTrend(alarm.trend, drone.weekTrend))
-const trendModel = computed(() => alarmTrendLive(mergedTrend.value, 'alarmFill'))
+/** 近 7 日预警趋势 */
+const trendModel = computed(() => alarmTrendLive(alarm.trend, 'alarmFill'))
 
 /** 趋势图是否有真实数据可看 —— 全 0 时不画一条贴底的直线，直接给空态 */
-const hasTrend = computed(() => mergedTrend.value.some((p) => p.value > 0))
+const hasTrend = computed(() => alarm.trend.some((p) => p.value > 0))
 
-/** 空态文案：优先用监控侧的原话（与改之前一致），无人机单独失败时用它的原因 */
-const emptyError = computed(() => {
-  if (alarm.liveState === 'error') return alarm.liveError || '报警同步失败'
-  if (drone.state === 'error') return drone.error || '无人机预警加载失败'
-  return ''
-})
+/** 空态文案：监控侧同步失败的原因 */
+const emptyError = computed(() =>
+  alarm.liveState === 'error' ? alarm.liveError || '报警同步失败' : '',
+)
 
-/**
- * 有一路失败时列表照常显示另一路，但要写清「不完整」——
- * 否则用户会以为今天只有这几条（与报警预警历史页同一条规则）。
- */
-const sourceNote = computed(() => {
-  const bad: string[] = []
-  if (alarm.liveState === 'error') bad.push('监控预警同步失败')
-  if (drone.state === 'error') bad.push('无人机预警加载失败')
-  return bad.length ? `${bad.join('；')}，统计可能不完整` : ''
-})
+/** 同步失败但还留着上一批数据时，写清「统计可能不完整」 */
+const sourceNote = computed(() =>
+  alarm.liveState === 'error' ? '监控预警同步失败，统计可能不完整' : '',
+)
 
 /** 数值滚动用的解析结果：null 显示「—」，不再回落演示值 */
 const crewNums = computed(() =>
@@ -150,9 +127,6 @@ function fetchPanel(): void {
   // 视频报警接口要 Bearer，未登录必定 401 —— 未登录时不打这趟请求
   if (!auth.token) return
   void alarm.refresh(auth.token)
-  // `load(true)` 绕过 2 分钟保鲜：切回首页时要看到此刻的「待处理」，
-  // 而不是五分钟前那一趟扫描的结果（与消息 tab 同一口径）
-  void drone.load(true)
 }
 
 onMounted(fetchPanel)
@@ -178,19 +152,16 @@ watch(
   (t) => {
     if (!t) return
     void alarm.syncFromVideo(t)
-    // 无人机侧是另一套后端：登录时补一次首屏扫描，否则数字里永远少这一类
-    void drone.load()
     // 登录前 open 接口可能因网络抖动失败过，登录成功后强制补一次
     void overview.load(true)
   },
 )
 
-/** 重试：报警（两路）与人员总览一起重来（数据源互相独立，谁失败重谁没必要细分） */
+/** 重试：报警与人员总览一起重来（数据源互相独立，谁失败重谁没必要细分） */
 function retry(): void {
   void overview.load(true)
   if (auth.token) {
     void alarm.syncFromVideo(auth.token, true)
-    void drone.load(true)
   }
 }
 
@@ -224,16 +195,10 @@ function onHistOpen(): void {
 /**
  * 原 homePanels 委托的 [data-alarm] 分支。
  *
- * 从轮播点进去：监控预警直接按 id 打开报警详情、返回首页；无人机预警
- * 打开工单详情（`from = null` 同样表示返回首页，见 `stores/subpage.ts`）。
- * id 失效（数据已被清空 / 换会话）时退回各自的列表，不让用户卡在空详情页。
+ * 从轮播点进去：监控预警按 id 打开报警详情、返回首页。
+ * id 失效（数据已被清空 / 换会话）时退回巡检列表，不让用户卡在空详情页。
  */
-function onAlarmOpen(kind: 'monitor' | 'drone', id: string): void {
-  if (kind === 'drone') {
-    if (drone.byId(id)) subpage.openWorkOrderDetail(id, null)
-    else subpage.openWorkOrders()
-    return
-  }
+function onAlarmOpen(id: string): void {
   if (alarm.byId(id)) subpage.openAlarmDetail(id, false)
   else subpage.openInspectList('today')
 }
@@ -258,7 +223,7 @@ function onAlarmOpen(kind: 'monitor' | 'drone', id: string): void {
     <!-- 已登录但一条都没拉到：区分「同步中 / 失败 / 今日无报警」 -->
     <template v-else-if="!hasAny">
       <!--
-        同步中（监控或无人机任一路还没结论）：灰条铺在计数卡、趋势图、轮播条将要
+        同步中（监控预警还没有结论）：灰条铺在计数卡、趋势图、轮播条将要
         出现的位置，数据到手后原位回填。慢请求才可见（showAlarmSkel 之外整层
         opacity: 0，但仍占位，版式不跳）。
       -->
@@ -301,7 +266,7 @@ function onAlarmOpen(kind: 'monitor' | 'drone', id: string): void {
         </div>
       </div>
       <AlarmFeed @open="onAlarmOpen" />
-      <!-- 有一路没取到：另一路照常展示，但要说清数字不完整 -->
+      <!-- 同步失败但还留着上一批数据时，说清统计可能不完整 -->
       <div v-if="sourceNote" class="data-note">{{ sourceNote }}</div>
     </template>
   </div>
@@ -326,16 +291,6 @@ function onAlarmOpen(kind: 'monitor' | 'drone', id: string): void {
         <div v-if="!overview.hasLive && !overview.loading" class="data-note">
           暂无人员数据
           <button class="data-empty-btn is-inline" type="button" @click="retry">重试</button>
-        </div>
-      </div>
-
-      <div class="home-chart-card people-dist">
-        <div class="people-hour-hd">
-          <span class="home-card-lab">人员分布</span>
-          <span v-if="overview.sceneTotal !== null" class="trade-cap">在场 {{ overview.sceneTotal }} 人</span>
-        </div>
-        <div id="peopleDist">
-          <PeopleDist />
         </div>
       </div>
 

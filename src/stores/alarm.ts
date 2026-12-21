@@ -575,8 +575,8 @@ export const useAlarmStore = defineStore('alarm', () => {
    * 当日预警 → 地图撒点（已聚合）。
    *
    * 同一**点位**（同一台相机 / 同一片兜底区域）会合成一个点并带条数，点开在
-   * 弹层里逐条选；不同点位各有独立坐标。需要和无人机预警合并且只聚合一次时，
-   * 用 `mapPinEntries` 在调用方合并。
+   * 弹层里逐条选；不同点位各有独立坐标。需要自行合并多个条目时，
+   * 用 `mapPinEntries` 在调用方统一聚合。
    */
   function mapAlarms(space: 'pin' | 'flat' = 'pin'): MapAlarm[] {
     return buildMapPins(mapPinEntries(space))

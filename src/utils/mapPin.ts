@@ -28,13 +28,12 @@ import { classifyAlarm, classTitle } from '@/utils/videoAlarm'
  * 同一条相机下的多条报警仍合成一个点（它们本来就在同一处），药丸带条数，
  * 点开是逐条清单；**不同相机 / 不同区域一定是不同的点**。
  *
- * 仍然不编造经纬度：无人机工单的 `lng/lat` 不参与换算，落的是识别类别的区域锚点。
+ * 仍然不编造经纬度：落点全部来自项目自己的锚点标定。
  */
 
 /** 一条待撒点的预警（聚合前） */
 export interface PinEntry {
   id: string
-  from: 'alarm' | 'drone'
   /** 药丸文案：有摄像头点位时用点位名，否则用类别名 */
   label: string
   /** 清单里的具体报警名 */
@@ -132,7 +131,6 @@ export function alarmPinEntry(a: Alarm, space: PinSpace): PinEntry | null {
   if (!spot) return null
   return {
     id: a.id,
-    from: 'alarm',
     label: spot.label,
     detail: a.type,
     at: a.at,
@@ -143,42 +141,6 @@ export function alarmPinEntry(a: Alarm, space: PinSpace): PinEntry | null {
     place: spot.place,
     channelNo: a.channelNo,
   }
-}
-
-/**
- * 无人机工单 → 撒点条目。
- *
- * 工单的 `lng/lat` **不参与换算**（场景截图没有地理配准，硬套只会把点画到
- * 对不上的位置），按识别类别落到区域锚点；与视频报警同类时聚合成一个点，
- * 点开清单里能看到具体是视频抓拍还是无人机工单。
- */
-export function workPinEntry(w: DroneWorkOrderLike, space: PinSpace): PinEntry | null {
-  const kind = classifyAlarm(`${w.title} ${w.label}`)
-  if (!kind) return null
-  const area = areaByKind(kind)
-  if (!area) return null
-  const spot = spotOfAnchor(area, space, classTitle(kind))
-  if (!spot) return null
-  return {
-    id: w.id,
-    from: 'drone',
-    label: spot.label,
-    detail: w.title || w.label || '无人机识别',
-    at: w.at,
-    x: spot.x,
-    y: spot.y,
-    left: spot.left,
-    key: spot.key,
-    place: spot.place,
-  }
-}
-
-/** 工单里本模块真正用到的字段（避免把 `api/drone.ts` 的整包类型拖进来） */
-interface DroneWorkOrderLike {
-  id: string
-  title: string
-  label: string
-  at: string
 }
 
 /**
@@ -217,12 +179,10 @@ export function buildMapPins(entries: PinEntry[]): MapAlarm[] {
       }
       groups.set(e.key, g)
     }
-    const uid = `${e.from}:${e.id}`
-    if (g.seen.has(uid)) continue
-    g.seen.add(uid)
+    if (g.seen.has(e.id)) continue
+    g.seen.add(e.id)
     g.pin.items?.push({
       id: e.id,
-      from: e.from,
       detail: e.detail,
       at: e.at,
       place: e.place,
@@ -243,18 +203,10 @@ export function buildMapPins(entries: PinEntry[]): MapAlarm[] {
 
 /** 从聚合点里取清单（单条也返回一项，调用方不必分支） */
 export function pinItems(p: MapAlarm): MapAlarmItem[] {
-  return p.items ?? [{ id: p.id, from: 'alarm', detail: p.title, at: '', place: p.place }]
+  return p.items ?? [{ id: p.id, detail: p.title, at: '', place: p.place }]
 }
 
 /** 该报警是否已落到图上（原用于首页「未标注位置」统计，2026-11-30 起无调用方） */
 export function hasAlarmPin(a: Alarm, space: PinSpace): boolean {
   return alarmSpot(a, space) !== null
-}
-
-/** 该工单是否已落到图上 */
-export function hasWorkPin(w: DroneWorkOrderLike, space: PinSpace = 'pin'): boolean {
-  const kind = classifyAlarm(`${w.title} ${w.label}`)
-  if (!kind) return false
-  const area = areaByKind(kind)
-  return !!area && inFrame(projectAnchor(area, space, calibration.value))
 }

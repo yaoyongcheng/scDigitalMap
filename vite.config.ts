@@ -367,7 +367,7 @@ export default defineConfig({
         id: '/scDigitalMap/',
         name: '数字地图',
         short_name: '数字地图',
-        description: '向阳村项目智能建造管理平台 · 移动端',
+        description: '石船安置房项目数字地图管理平台 · 移动端',
         lang: 'zh-CN',
         dir: 'ltr',
         start_url: '/scDigitalMap/?from=homescreen',

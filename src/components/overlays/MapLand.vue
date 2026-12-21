@@ -160,7 +160,7 @@ onBeforeUnmount(() => {
     </div>
     <div class="land-top">
       <div class="land-brand">
-        <div class="land-project">向阳村项目智能建造管理平台</div>
+        <div class="land-project">石船安置房项目数字地图管理平台</div>
       </div>
       <div class="land-actions">
         <!--

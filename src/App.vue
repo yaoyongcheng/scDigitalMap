@@ -1,11 +1,10 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, watch, watchEffect } from 'vue'
+import { onBeforeUnmount, onMounted, watchEffect } from 'vue'
 
 import { useAirHazardStore } from '@/stores/airHazard'
 import { useAuthStore } from '@/stores/auth'
 import { useBottomSheetStore } from '@/stores/bottomSheet'
 import { useCamStore } from '@/stores/cam'
-import { useDroneAlarmStore } from '@/stores/droneAlarm'
 import { useShellStore } from '@/stores/shell'
 import { useSubpageStore } from '@/stores/subpage'
 import { useCraneReportStore } from '@/stores/craneReport'
@@ -58,7 +57,6 @@ const cam = useCamStore()
 const air = useAirHazardStore()
 const sub = useSubpageStore()
 const auth = useAuthStore()
-const droneAlarm = useDroneAlarmStore()
 const sheet = useBottomSheetStore()
 const report = useCraneReportStore()
 
@@ -213,10 +211,6 @@ useHorizontalGuard()
  * 这里只剩挂载后的数据预热 —— 别把状态改动挪回 onMounted，那会让首帧多出
  * 一张「首页」再被盖住，就是上一轮修掉的闪烁。
  */
-onMounted(() => {
-  if (auth.isLoggedIn) void droneAlarm.load()
-})
-
 /**
  * PWA 换版时「现在能不能无声刷新」的判据（2026-11-27）。
  *
@@ -276,24 +270,6 @@ onBeforeUnmount(() => {
 })
 
 /**
- * 登录态变化时补拉无人机预警。
- *
- * 两条用途，都不是底栏角标（角标只算监控，2026-11-24）：
- *   · 消息页「无人机预警」卡要显示「今日几条」，不预热就只会写「—」；
- *   · 首页报警轮播 / 报警预警历史页都读同一份 `droneAlarm.items`，
- *     而它们可能一直没被打开过（这台 PWA 是常驻的，启动后一直停在首页）。
- *
- * 登录成功后拉一次，退出登录由 `droneAlarm` 自己的 token watch 清空。
- * `load()` 自带 2 分钟保鲜与并发保护，与消息页同时挂载也只跑一趟。
- */
-watch(
-  () => auth.token,
-  (t) => {
-    if (t) void droneAlarm.load()
-  },
-)
-
-/**
  * 系统状态栏区域的底色
  *
  * PWA 独立窗口下，屏幕最顶端约 43~59pt 是系统状态栏区，**不属于网页内容**，
@@ -337,7 +313,7 @@ watchEffect(() => {
 
 <template>
   <div class="stage">
-    <div class="stage-title">向阳村项目智能建造管理平台</div>
+    <div class="stage-title">石船安置房项目数字地图管理平台</div>
     <div class="phone" :class="{ 'is-landscape': shell.isLandscape }">
       <!--
         has-home-top / has-land-top：给不支持 :has() 的旧内核兜住「顶部色条」。

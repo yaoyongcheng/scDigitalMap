@@ -272,20 +272,10 @@ describe('报警缩略图', () => {
     w.unmount()
   })
 
-  it('没在下载时一颗环都不铺；显式 busy=false 同样不铺', async () => {
+  it('没在下载时一颗环都不铺', async () => {
     const alarm = useAlarmStore()
     const id = seed('109')
     expect(alarm.thumbBusyOf(id)).toBe(false)
-
-    // ① 只给 id（报警侧形态）：store 没在下载 → 无环
     expect(mount(ThumbRing, { props: { id } }).find('.tile-ring').exists()).toBe(false)
-
-    // ② 显式传 false（无人机側形态）：也不许因为「有传值」就点亮
-    const w = mount(ThumbRing, { props: { id: 'x', busy: false, pct: 0 } })
-    expect(w.find('.tile-ring').exists()).toBe(false)
-
-    // ③ 显式传 true（无人机侧真在下载）→ 有环
-    const on = mount(ThumbRing, { props: { id: 'y', busy: true, pct: 40 } })
-    expect(on.find('.tile-ring').exists()).toBe(true)
   })
 })

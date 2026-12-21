@@ -3479,8 +3479,7 @@ select,
   margin-top: 2px;
   font-size: var(--fs-11);
   opacity: 0.9;
-  /* 无人机预警的副标题是完整任务名（如「向阳村-道路垃圾和杂草生长」），
-     不截断会横穿整张图；监控那边是短编号，这条对它是无副作用的 */
+  /* 副标题较长时截断，避免横穿整张图 */
   max-width: min(62vw, 240px);
   overflow: hidden;
   white-space: nowrap;
@@ -8715,8 +8714,8 @@ img.zoomable.is-anim { transition: transform 0.26s var(--ease-out); }
  * 预载阶段完全看不出图标位。取图时的进度环（`.tile-ring`，不在覆盖范围内）
  * 照常显示，滚到视口附近仍然能看到下载进度。
  *
- * 巡检预警 / 无人机预警的 48px 图标位用的是 `.insp-pic`，消息页是 `.msg-ico`，
- * 选择器都匹配不上，那三处的灰底占位一个像素都不变。
+ * 巡检预警的 48px 图标位用的是 `.insp-pic`，消息页是 `.msg-ico`，
+ * 选择器都匹配不上，那几处的灰底占位一个像素都不变。
  */
 #page-home .alarm-feed-pic.alarm-tile {
   background: var(--bg-3);
@@ -11193,39 +11192,6 @@ img.zoomable.is-anim { transition: transform 0.26s var(--ease-out); }
   -webkit-box-orient: vertical;
 }
 
-/*
- * 两类预警合并后的说明行（2026-11-23）
- *
- * 这一页的列表现在由监控预警 + 无人机预警合并而成（见 `utils/alarmMerge.ts`），
- * 两种情况必须写清楚，不能让人误读成「全部就这些」：
- *   ① 某一路接口失败 —— 列表只有另一路，标注「可能不完整」；
- *   ② 无人机预警只能从新往旧翻页 —— 选的日期比已加载范围更早时，
- *      写明「只加载到 X 日」并给一个继续加载的入口。
- * 两行都只占一行字，不铺卡片：它们是注脚，不是内容。
- */
-.alarm-hist-page .insp-note {
-  margin: 8px 2px 0;
-  font-size: var(--fs-11);
-  line-height: 1.6;
-  color: var(--muted);
-}
-
-.alarm-hist-page .insp-note-btn {
-  margin-left: 2px;
-  padding: 0 2px;
-  border: 0;
-  background: none;
-  color: var(--blue);
-  font-size: var(--fs-11);
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.alarm-hist-page .insp-note-btn:disabled {
-  color: var(--muted);
-  cursor: default;
-}
-
 /* 安全面板头部的「历史」入口（原 app.css:2337-2358） */
 .alarm-hist-btn {
   margin-left: auto;
@@ -12001,10 +11967,10 @@ img.zoomable.is-anim { transition: transform 0.26s var(--ease-out); }
 }
 
 /*
- * 无人机预警列表的右侧列：相对时间在上、状态徽标在下。
+ * 预警列表行的右侧列：相对时间在上、状态徽标在下。
  * 与 `.msg-side` 同一套排法（flex column + 右对齐），只是这里在 `.insp-item` 里。
  */
-.wo-side {
+.insp-side {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -12017,7 +11983,7 @@ img.zoomable.is-anim { transition: transform 0.26s var(--ease-out); }
 /*
  * 状态徽标沿用 `.alarm-src` 基类（同一套 16px 高、4px 圆角、10px 字重）。
  * 待处理用橙（与 `.home-stat.fix` 同一套告警色系），已完成用中性灰 ——
- * 与设计稿工单列表里「待处理」橙、「已完成」灰一致。
+ * 与设计稿列表里「待处理」橙、「已完成」灰一致。
  */
 .alarm-src-todo {
   background: rgba(255, 176, 80, 0.2);

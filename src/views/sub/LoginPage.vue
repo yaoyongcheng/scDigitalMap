@@ -167,7 +167,7 @@ async function onSubmit(): Promise<void> {
       <!-- 桌面图标（与 PWA manifest 同一颗）：原先那个「阳」字方块已下线 -->
       <img class="login-logo" :src="logoSrc" alt="" width="56" height="56" />
       <h2>欢迎回来</h2>
-      <p>向阳村项目智能建造管理平台</p>
+      <p>石船安置房项目数字地图管理平台</p>
     </div>
 
     <p v-if="notice" class="login-notice" role="status">{{ notice }}</p>

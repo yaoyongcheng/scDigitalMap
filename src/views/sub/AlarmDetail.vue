@@ -56,7 +56,7 @@ const channelText = computed(() =>
 /**
  * 处理状态：服务端 `handleStatus`（1 = 已完成，其余 = 待处理）。
  *
- * 文案与列表徽标（`InspectItem`）、无人机详情（`WorkOrderDetail`）统一为
+ * 文案与列表徽标（`InspectItem`）统一为
  * 「待处理 / 已完成」，不再是「未处理 / 已处理」。
  *
  * **只读**：这一页只展示服务端的原状态，没有任何状态变更操作 ——

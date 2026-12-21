@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "工地数字地图移动端标准版 · 向阳村项目智能建造管理平台",
+  "description": "工地数字地图移动端标准版 · 石船安置房项目数字地图管理平台",
   "scripts": {
     "dev": "vite",
     "dev:host": "vite --host",

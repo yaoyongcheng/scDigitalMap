@@ -17,7 +17,7 @@ import { addDays, dayOffsetOf, formatCamDate, formatMD, sameDay, startOfDay } fr
  * 当天又按要求恢复 —— 组件本身没动过，仍是原来那三颗。
  *
  * 2026-11-24：加 `single` 模式，只渲染带日历图标的那一颗（默认值仍是「昨天」）。
- * 无人机预警历史页按现场要求**只留一个日期控件**，不再摆「今天 / 昨天」——
+ * 预警历史页按现场要求**只留一个日期控件**，不再摆「今天 / 昨天」——
  * 那两天的入口对它没有意义（今日预警本身就是另一个页签）。样式与三芯片
  * 里的第三颗完全同一套（`.cam-day.cam-day-pick.on`），只是永远带选中态、
  * 文案固定是「今天 / 昨天 / MM/DD」，这样单颗按钮也能看出选的是哪天。
@@ -26,7 +26,7 @@ const props = defineProps<{
   selected: Date
   /** 第三个芯片上的展开属性名，如 'data-cal-open' */
   openAttrName: string
-  /** 只留「选日期」那一颗（无人机预警历史页） */
+  /** 只留「选日期」那一颗（预警历史页） */
   single?: boolean
 }>()
 
